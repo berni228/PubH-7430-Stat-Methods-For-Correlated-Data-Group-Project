@@ -11,11 +11,62 @@ library(readr)
 library(tidyverse)
 library(knitr)
 library(ggplot2)
-library(gtsummary)
+library(broom)
 library(gt)
+library(geepack)
 
-chronic_data <- read_csv("Chronic_Disease_EHR_Dataset.csv") 
+chronic_data <- read_csv("Chronic_Disease_EHR_Dataset.csv") %>%
+#  mutate(Months_From_Baseline = as.factor(Months_From_Baseline)) %>%
+  mutate(Patient_ID = as.factor(Patient_ID))
+
+
+chronic_data <- chronic_data %>%
+  mutate(Medication_Adherence = fct_relevel(Medication_Adherence, "Low", "Moderate", "High"))
+
+  
+
+glimpse(chronic_data)
 ```
+
+    Rows: 7,000
+    Columns: 37
+    $ Patient_ID                      <fct> PID_00001, PID_00001, PID_00001, PID_0…
+    $ Visit_Number                    <dbl> 1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 3, 4, 1,…
+    $ Months_From_Baseline            <dbl> 0, 6, 12, 18, 0, 6, 12, 18, 0, 6, 12, …
+    $ Age                             <dbl> 76, 76, 76, 76, 51, 51, 51, 51, 72, 72…
+    $ Sex                             <chr> "Male", "Male", "Male", "Male", "Femal…
+    $ Body_Mass_Index                 <dbl> 30.33, 30.33, 30.33, 30.33, 31.00, 31.…
+    $ Primary_Diagnosis               <chr> "Diabetic_Nephropathy", "Diabetic_Neph…
+    $ Diabetes_Status                 <chr> "No", "No", "No", "No", "No", "No", "N…
+    $ Hypertension_Status             <chr> "No", "No", "No", "No", "No", "No", "N…
+    $ Cardiovascular_History          <chr> "No", "No", "No", "No", "No", "No", "N…
+    $ Smoking_Status                  <chr> "Never", "Never", "Never", "Never", "F…
+    $ Alcohol_Use                     <chr> "None", "None", "None", "None", "Occas…
+    $ Physical_Activity_Level         <chr> "Moderate", "Moderate", "Moderate", "M…
+    $ Medication_Adherence            <fct> Low, Low, Low, Low, Moderate, Moderate…
+    $ Estimated_GFR                   <dbl> 45.67, 41.93, 43.44, 38.42, 61.79, 63.…
+    $ Creatinine_mg_dL                <dbl> 1.93, 1.91, 1.86, 1.54, 1.35, 1.33, 1.…
+    $ Blood_Urea_Nitrogen_mg_dL       <dbl> 28.37, 20.91, 26.91, 27.81, 18.22, 21.…
+    $ Urine_Albumin_Creatinine_Ratio  <dbl> 7.14, 39.94, 62.37, 36.90, 27.87, 127.…
+    $ Systolic_BP_mmHg                <dbl> 135.05, 96.60, 137.32, 121.51, 113.31,…
+    $ Diastolic_BP_mmHg               <dbl> 75.74, 66.05, 76.14, 78.83, 70.60, 72.…
+    $ HbA1c_Percent                   <dbl> 5.51, 5.71, 5.26, 4.51, 6.20, 5.65, 6.…
+    $ Fasting_Glucose_mg_dL           <dbl> 77.33, 108.34, 76.89, 94.92, 112.07, 9…
+    $ Hemoglobin_g_dL                 <dbl> 14.87, 13.07, 14.32, 13.22, 12.73, 11.…
+    $ Serum_Potassium_mmol_L          <dbl> 4.24, 4.23, 4.19, 4.86, 4.22, 4.28, 4.…
+    $ Serum_Sodium_mmol_L             <dbl> 140.07, 138.10, 137.77, 137.45, 142.71…
+    $ Total_Cholesterol_mg_dL         <dbl> 198.18, 133.73, 224.11, 156.51, 135.50…
+    $ LDL_Cholesterol_mg_dL           <dbl> 131.31, 87.84, 82.85, 93.95, 117.46, 8…
+    $ HDL_Cholesterol_mg_dL           <dbl> 44.77, 42.93, 57.18, 58.07, 69.72, 65.…
+    $ Triglycerides_mg_dL             <dbl> 150.33, 211.20, 168.61, 170.41, 262.04…
+    $ C_Reactive_Protein_mg_L         <dbl> 3.28, 3.70, 1.96, 2.45, 1.14, 2.48, 5.…
+    $ Clinic_Visit_Count_Last_Year    <dbl> 10, 9, 3, 11, 7, 7, 9, 11, 7, 2, 10, 5…
+    $ Hospitalization_Count_Last_Year <dbl> 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0,…
+    $ Medication_Count                <dbl> 5, 5, 2, 7, 3, 2, 5, 6, 7, 8, 7, 3, 6,…
+    $ Dietary_Sodium_Intake_mg        <dbl> 3082.03, 1504.02, 2600.73, 2983.62, 17…
+    $ Sleep_Duration_Hours            <dbl> 5.98, 6.06, 5.94, 6.46, 6.06, 5.45, 5.…
+    $ Followup_Gap_Days               <dbl> 67, 122, 86, 188, 97, 149, 113, 120, 1…
+    $ target_disease_progression      <chr> "Slow_Progression", "Slow_Progression"…
 
 ``` r
 chronic_data %>%
@@ -134,534 +185,279 @@ Diabetes Status
 
 # Fitting the Model
 
-We will be fitting a GLM with an identity link.
-
-# Table 1
+## Model 1 AR-1
 
 ``` r
-sample_data_wide <- reshape(data = sample_data,
-                            idvar = "Patient_ID",
-                            v.names = "Estimated_GFR",
-                            timevar = "Months_From_Baseline",
-                            direction = "wide")
+Model1_AR1 <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "ar1"
+)
 
-sample_data_wide$Hypertension_Status <- sample_data_wide$Hypertension_Status %>%
-  as.factor() %>%
-  relevel(ref = "No")
-
-sample_data_wide$Diabetes_Status <- sample_data_wide$Diabetes_Status %>%
-  as.factor() %>%
-  relevel(ref = "No")
-
-sample_data_wide$Medication_Adherence <- sample_data_wide$Medication_Adherence %>%
-  as.factor() %>%
-  factor(levels = c("Low", "Moderate", "High"))
-
-table1 <- tbl_summary(
-  sample_data_wide,
-  by = Diabetes_Status,
-  include = c(Hypertension_Status,
-              Age, Sex, Body_Mass_Index, Medication_Adherence),
-  label = list(
-    Hypertension_Status ~ "Participant has hypertension",
-    Medication_Adherence ~ "Medication adherence",
-    Body_Mass_Index ~ "Body mass index (kg/m^2)",
-    Age ~ "Age (years), baseline"
-    )
-  ) %>%
-  modify_header(
-                stat_1 = "Participant does not have diabetes (N = {n})",
-                stat_2 = "Participant has diabetes (N = {n})"
-  ) %>%
-  modify_caption(caption = "Summary of covariates at baseline.")
-table1
+summary(Model1_AR1)
 ```
 
-<div id="xvwzkaysju" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
-<style>#xvwzkaysju table {
-  font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-&#10;#xvwzkaysju thead, #xvwzkaysju tbody, #xvwzkaysju tfoot, #xvwzkaysju tr, #xvwzkaysju td, #xvwzkaysju th {
-  border-style: none;
-}
-&#10;#xvwzkaysju p {
-  margin: 0;
-  padding: 0;
-}
-&#10;#xvwzkaysju .gt_table {
-  display: table;
-  border-collapse: collapse;
-  line-height: normal;
-  margin-left: auto;
-  margin-right: auto;
-  color: #333333;
-  font-size: 16px;
-  font-weight: normal;
-  font-style: normal;
-  background-color: #FFFFFF;
-  width: auto;
-  border-top-style: solid;
-  border-top-width: 2px;
-  border-top-color: #A8A8A8;
-  border-right-style: none;
-  border-right-width: 2px;
-  border-right-color: #D3D3D3;
-  border-bottom-style: solid;
-  border-bottom-width: 2px;
-  border-bottom-color: #A8A8A8;
-  border-left-style: none;
-  border-left-width: 2px;
-  border-left-color: #D3D3D3;
-}
-&#10;#xvwzkaysju .gt_caption {
-  padding-top: 4px;
-  padding-bottom: 4px;
-}
-&#10;#xvwzkaysju .gt_title {
-  color: #333333;
-  font-size: 125%;
-  font-weight: initial;
-  padding-top: 4px;
-  padding-bottom: 4px;
-  padding-left: 5px;
-  padding-right: 5px;
-  border-bottom-color: #FFFFFF;
-  border-bottom-width: 0;
-}
-&#10;#xvwzkaysju .gt_subtitle {
-  color: #333333;
-  font-size: 85%;
-  font-weight: initial;
-  padding-top: 3px;
-  padding-bottom: 5px;
-  padding-left: 5px;
-  padding-right: 5px;
-  border-top-color: #FFFFFF;
-  border-top-width: 0;
-}
-&#10;#xvwzkaysju .gt_heading {
-  background-color: #FFFFFF;
-  text-align: center;
-  border-bottom-color: #FFFFFF;
-  border-left-style: none;
-  border-left-width: 1px;
-  border-left-color: #D3D3D3;
-  border-right-style: none;
-  border-right-width: 1px;
-  border-right-color: #D3D3D3;
-}
-&#10;#xvwzkaysju .gt_bottom_border {
-  border-bottom-style: solid;
-  border-bottom-width: 2px;
-  border-bottom-color: #D3D3D3;
-}
-&#10;#xvwzkaysju .gt_col_headings {
-  border-top-style: solid;
-  border-top-width: 2px;
-  border-top-color: #D3D3D3;
-  border-bottom-style: solid;
-  border-bottom-width: 2px;
-  border-bottom-color: #D3D3D3;
-  border-left-style: none;
-  border-left-width: 1px;
-  border-left-color: #D3D3D3;
-  border-right-style: none;
-  border-right-width: 1px;
-  border-right-color: #D3D3D3;
-}
-&#10;#xvwzkaysju .gt_col_heading {
-  color: #333333;
-  background-color: #FFFFFF;
-  font-size: 100%;
-  font-weight: normal;
-  text-transform: inherit;
-  border-left-style: none;
-  border-left-width: 1px;
-  border-left-color: #D3D3D3;
-  border-right-style: none;
-  border-right-width: 1px;
-  border-right-color: #D3D3D3;
-  vertical-align: bottom;
-  padding-top: 5px;
-  padding-bottom: 6px;
-  padding-left: 5px;
-  padding-right: 5px;
-  overflow-x: hidden;
-}
-&#10;#xvwzkaysju .gt_column_spanner_outer {
-  color: #333333;
-  background-color: #FFFFFF;
-  font-size: 100%;
-  font-weight: normal;
-  text-transform: inherit;
-  padding-top: 0;
-  padding-bottom: 0;
-  padding-left: 4px;
-  padding-right: 4px;
-}
-&#10;#xvwzkaysju .gt_column_spanner_outer:first-child {
-  padding-left: 0;
-}
-&#10;#xvwzkaysju .gt_column_spanner_outer:last-child {
-  padding-right: 0;
-}
-&#10;#xvwzkaysju .gt_column_spanner {
-  border-bottom-style: solid;
-  border-bottom-width: 2px;
-  border-bottom-color: #D3D3D3;
-  vertical-align: bottom;
-  padding-top: 5px;
-  padding-bottom: 5px;
-  overflow-x: hidden;
-  display: inline-block;
-  width: 100%;
-}
-&#10;#xvwzkaysju .gt_spanner_row {
-  border-bottom-style: hidden;
-}
-&#10;#xvwzkaysju .gt_group_heading {
-  padding-top: 8px;
-  padding-bottom: 8px;
-  padding-left: 5px;
-  padding-right: 5px;
-  color: #333333;
-  background-color: #FFFFFF;
-  font-size: 100%;
-  font-weight: initial;
-  text-transform: inherit;
-  border-top-style: solid;
-  border-top-width: 2px;
-  border-top-color: #D3D3D3;
-  border-bottom-style: solid;
-  border-bottom-width: 2px;
-  border-bottom-color: #D3D3D3;
-  border-left-style: none;
-  border-left-width: 1px;
-  border-left-color: #D3D3D3;
-  border-right-style: none;
-  border-right-width: 1px;
-  border-right-color: #D3D3D3;
-  vertical-align: middle;
-  text-align: left;
-}
-&#10;#xvwzkaysju .gt_empty_group_heading {
-  padding: 0.5px;
-  color: #333333;
-  background-color: #FFFFFF;
-  font-size: 100%;
-  font-weight: initial;
-  border-top-style: solid;
-  border-top-width: 2px;
-  border-top-color: #D3D3D3;
-  border-bottom-style: solid;
-  border-bottom-width: 2px;
-  border-bottom-color: #D3D3D3;
-  vertical-align: middle;
-}
-&#10;#xvwzkaysju .gt_from_md > :first-child {
-  margin-top: 0;
-}
-&#10;#xvwzkaysju .gt_from_md > :last-child {
-  margin-bottom: 0;
-}
-&#10;#xvwzkaysju .gt_row {
-  padding-top: 8px;
-  padding-bottom: 8px;
-  padding-left: 5px;
-  padding-right: 5px;
-  margin: 10px;
-  border-top-style: solid;
-  border-top-width: 1px;
-  border-top-color: #D3D3D3;
-  border-left-style: none;
-  border-left-width: 1px;
-  border-left-color: #D3D3D3;
-  border-right-style: none;
-  border-right-width: 1px;
-  border-right-color: #D3D3D3;
-  vertical-align: middle;
-  overflow-x: hidden;
-}
-&#10;#xvwzkaysju .gt_stub {
-  color: #333333;
-  background-color: #FFFFFF;
-  font-size: 100%;
-  font-weight: initial;
-  text-transform: inherit;
-  border-right-style: solid;
-  border-right-width: 2px;
-  border-right-color: #D3D3D3;
-  padding-left: 5px;
-  padding-right: 5px;
-}
-&#10;#xvwzkaysju .gt_stub_row_group {
-  color: #333333;
-  background-color: #FFFFFF;
-  font-size: 100%;
-  font-weight: initial;
-  text-transform: inherit;
-  border-right-style: solid;
-  border-right-width: 2px;
-  border-right-color: #D3D3D3;
-  padding-left: 5px;
-  padding-right: 5px;
-  vertical-align: top;
-}
-&#10;#xvwzkaysju .gt_row_group_first td {
-  border-top-width: 2px;
-}
-&#10;#xvwzkaysju .gt_row_group_first th {
-  border-top-width: 2px;
-}
-&#10;#xvwzkaysju .gt_summary_row {
-  color: #333333;
-  background-color: #FFFFFF;
-  text-transform: inherit;
-  padding-top: 8px;
-  padding-bottom: 8px;
-  padding-left: 5px;
-  padding-right: 5px;
-}
-&#10;#xvwzkaysju .gt_first_summary_row {
-  border-top-style: solid;
-  border-top-color: #D3D3D3;
-}
-&#10;#xvwzkaysju .gt_first_summary_row.thick {
-  border-top-width: 2px;
-}
-&#10;#xvwzkaysju .gt_last_summary_row {
-  padding-top: 8px;
-  padding-bottom: 8px;
-  padding-left: 5px;
-  padding-right: 5px;
-  border-bottom-style: solid;
-  border-bottom-width: 2px;
-  border-bottom-color: #D3D3D3;
-}
-&#10;#xvwzkaysju .gt_grand_summary_row {
-  color: #333333;
-  background-color: #FFFFFF;
-  text-transform: inherit;
-  padding-top: 8px;
-  padding-bottom: 8px;
-  padding-left: 5px;
-  padding-right: 5px;
-}
-&#10;#xvwzkaysju .gt_first_grand_summary_row {
-  padding-top: 8px;
-  padding-bottom: 8px;
-  padding-left: 5px;
-  padding-right: 5px;
-  border-top-style: double;
-  border-top-width: 6px;
-  border-top-color: #D3D3D3;
-}
-&#10;#xvwzkaysju .gt_last_grand_summary_row_top {
-  padding-top: 8px;
-  padding-bottom: 8px;
-  padding-left: 5px;
-  padding-right: 5px;
-  border-bottom-style: double;
-  border-bottom-width: 6px;
-  border-bottom-color: #D3D3D3;
-}
-&#10;#xvwzkaysju .gt_striped {
-  background-color: rgba(128, 128, 128, 0.05);
-}
-&#10;#xvwzkaysju .gt_table_body {
-  border-top-style: solid;
-  border-top-width: 2px;
-  border-top-color: #D3D3D3;
-  border-bottom-style: solid;
-  border-bottom-width: 2px;
-  border-bottom-color: #D3D3D3;
-}
-&#10;#xvwzkaysju .gt_footnotes {
-  color: #333333;
-  background-color: #FFFFFF;
-  border-bottom-style: none;
-  border-bottom-width: 2px;
-  border-bottom-color: #D3D3D3;
-  border-left-style: none;
-  border-left-width: 2px;
-  border-left-color: #D3D3D3;
-  border-right-style: none;
-  border-right-width: 2px;
-  border-right-color: #D3D3D3;
-}
-&#10;#xvwzkaysju .gt_footnote {
-  margin: 0px;
-  font-size: 90%;
-  padding-top: 4px;
-  padding-bottom: 4px;
-  padding-left: 5px;
-  padding-right: 5px;
-}
-&#10;#xvwzkaysju .gt_sourcenotes {
-  color: #333333;
-  background-color: #FFFFFF;
-  border-bottom-style: none;
-  border-bottom-width: 2px;
-  border-bottom-color: #D3D3D3;
-  border-left-style: none;
-  border-left-width: 2px;
-  border-left-color: #D3D3D3;
-  border-right-style: none;
-  border-right-width: 2px;
-  border-right-color: #D3D3D3;
-}
-&#10;#xvwzkaysju .gt_sourcenote {
-  font-size: 90%;
-  padding-top: 4px;
-  padding-bottom: 4px;
-  padding-left: 5px;
-  padding-right: 5px;
-}
-&#10;#xvwzkaysju .gt_left {
-  text-align: left;
-}
-&#10;#xvwzkaysju .gt_center {
-  text-align: center;
-}
-&#10;#xvwzkaysju .gt_right {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-&#10;#xvwzkaysju .gt_font_normal {
-  font-weight: normal;
-}
-&#10;#xvwzkaysju .gt_font_bold {
-  font-weight: bold;
-}
-&#10;#xvwzkaysju .gt_font_italic {
-  font-style: italic;
-}
-&#10;#xvwzkaysju .gt_super {
-  font-size: 65%;
-}
-&#10;#xvwzkaysju .gt_footnote_marks {
-  font-size: 75%;
-  vertical-align: 0.4em;
-  position: initial;
-}
-&#10;#xvwzkaysju .gt_asterisk {
-  font-size: 100%;
-  vertical-align: 0;
-}
-&#10;#xvwzkaysju .gt_indent_1 {
-  text-indent: 5px;
-}
-&#10;#xvwzkaysju .gt_indent_2 {
-  text-indent: 10px;
-}
-&#10;#xvwzkaysju .gt_indent_3 {
-  text-indent: 15px;
-}
-&#10;#xvwzkaysju .gt_indent_4 {
-  text-indent: 20px;
-}
-&#10;#xvwzkaysju .gt_indent_5 {
-  text-indent: 25px;
-}
-&#10;#xvwzkaysju .katex-display {
-  display: inline-flex !important;
-  margin-bottom: 0.75em !important;
-}
-&#10;#xvwzkaysju div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
-  height: 0px !important;
-}
-</style>
+    Call:
+    geeglm(formula = Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + 
+        Age + Sex + Body_Mass_Index, family = gaussian(link = "identity"), 
+        data = chronic_data, id = Patient_ID, waves = Visit_Number, 
+        corstr = "ar1")
 
-<table class="gt_table" data-quarto-postprocess="true"
-data-quarto-disable-processing="false" data-quarto-bootstrap="false">
-<caption>Summary of covariates at baseline.</caption>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
-<thead>
-<tr class="gt_col_headings">
-<th id="label" class="gt_col_heading gt_columns_bottom_border gt_left"
-data-quarto-table-cell-role="th"
-scope="col"><strong>Characteristic</strong></th>
-<th id="stat_1"
-class="gt_col_heading gt_columns_bottom_border gt_center"
-data-quarto-table-cell-role="th" scope="col">Participant does not have
-diabetes (N = 106)<span class="gt_footnote_marks"
-style="white-space:nowrap;font-style:italic;font-weight:normal;line-height:0;"><sup>1</sup></span></th>
-<th id="stat_2"
-class="gt_col_heading gt_columns_bottom_border gt_center"
-data-quarto-table-cell-role="th" scope="col">Participant has diabetes (N
-= 94)<span class="gt_footnote_marks"
-style="white-space:nowrap;font-style:italic;font-weight:normal;line-height:0;"><sup>1</sup></span></th>
-</tr>
-</thead>
-<tbody class="gt_table_body">
-<tr>
-<td class="gt_row gt_left" headers="label">Participant has
-hypertension</td>
-<td class="gt_row gt_center" headers="stat_1">70 (66%)</td>
-<td class="gt_row gt_center" headers="stat_2">52 (55%)</td>
-</tr>
-<tr>
-<td class="gt_row gt_left" headers="label">Age (years), baseline</td>
-<td class="gt_row gt_center" headers="stat_1">58 (44, 71)</td>
-<td class="gt_row gt_center" headers="stat_2">53 (39, 70)</td>
-</tr>
-<tr>
-<td class="gt_row gt_left" headers="label">Sex</td>
-<td class="gt_row gt_center" headers="stat_1"><br />
-</td>
-<td class="gt_row gt_center" headers="stat_2"><br />
-</td>
-</tr>
-<tr>
-<td class="gt_row gt_left" headers="label">    Female</td>
-<td class="gt_row gt_center" headers="stat_1">52 (49%)</td>
-<td class="gt_row gt_center" headers="stat_2">45 (48%)</td>
-</tr>
-<tr>
-<td class="gt_row gt_left" headers="label">    Male</td>
-<td class="gt_row gt_center" headers="stat_1">54 (51%)</td>
-<td class="gt_row gt_center" headers="stat_2">49 (52%)</td>
-</tr>
-<tr>
-<td class="gt_row gt_left" headers="label">Body mass index (kg/m^2)</td>
-<td class="gt_row gt_center" headers="stat_1">28.8 (24.8, 32.3)</td>
-<td class="gt_row gt_center" headers="stat_2">28.0 (24.4, 31.0)</td>
-</tr>
-<tr>
-<td class="gt_row gt_left" headers="label">Medication adherence</td>
-<td class="gt_row gt_center" headers="stat_1"><br />
-</td>
-<td class="gt_row gt_center" headers="stat_2"><br />
-</td>
-</tr>
-<tr>
-<td class="gt_row gt_left" headers="label">    Low</td>
-<td class="gt_row gt_center" headers="stat_1">29 (27%)</td>
-<td class="gt_row gt_center" headers="stat_2">23 (24%)</td>
-</tr>
-<tr>
-<td class="gt_row gt_left" headers="label">    Moderate</td>
-<td class="gt_row gt_center" headers="stat_1">36 (34%)</td>
-<td class="gt_row gt_center" headers="stat_2">44 (47%)</td>
-</tr>
-<tr>
-<td class="gt_row gt_left" headers="label">    High</td>
-<td class="gt_row gt_center" headers="stat_1">41 (39%)</td>
-<td class="gt_row gt_center" headers="stat_2">27 (29%)</td>
-</tr>
-</tbody><tfoot>
-<tr class="gt_footnotes">
-<td colspan="3" class="gt_footnote"><span class="gt_footnote_marks"
-style="white-space:nowrap;font-style:italic;font-weight:normal;line-height:0;"><sup>1</sup></span>
-n (%); Median (Q1, Q3)</td>
-</tr>
-</tfoot>
-&#10;</table>
+     Coefficients:
+                                             Estimate   Std.err     Wald Pr(>|W|)
+    (Intercept)                             83.433438  2.747310  922.285   <2e-16
+    Months_From_Baseline                    -0.261554  0.006695 1526.395   <2e-16
+    Diabetes_StatusYes                      -0.967516  0.902521    1.149    0.284
+    Age                                     -0.320624  0.023107  192.526   <2e-16
+    SexMale                                  0.288343  0.874308    0.109    0.742
+    Body_Mass_Index                          0.056679  0.085361    0.441    0.507
+    Months_From_Baseline:Diabetes_StatusYes -0.092435  0.010695   74.698   <2e-16
+                                               
+    (Intercept)                             ***
+    Months_From_Baseline                    ***
+    Diabetes_StatusYes                         
+    Age                                     ***
+    SexMale                                    
+    Body_Mass_Index                            
+    Months_From_Baseline:Diabetes_StatusYes ***
+    ---
+    Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
-</div>
+    Correlation structure = ar1 
+    Estimated Scale Parameters:
+
+                Estimate Std.err
+    (Intercept)    337.5   10.72
+      Link = identity 
+
+    Estimated Correlation Parameters:
+          Estimate  Std.err
+    alpha   0.9905 0.000479
+    Number of clusters:   1750  Maximum cluster size: 4 
+
+## Model 1 Exchangeable
+
+``` r
+Model1_GEE_exch <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "exchangeable" )
+
+summary(Model1_GEE_exch)
+```
+
+    Call:
+    geeglm(formula = Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + 
+        Age + Sex + Body_Mass_Index, family = gaussian(link = "identity"), 
+        data = chronic_data, id = Patient_ID, waves = Visit_Number, 
+        corstr = "exchangeable")
+
+     Coefficients:
+                                            Estimate  Std.err    Wald Pr(>|W|)    
+    (Intercept)                             83.40437  2.74321  924.40   <2e-16 ***
+    Months_From_Baseline                    -0.26443  0.00644 1684.86   <2e-16 ***
+    Diabetes_StatusYes                      -0.98468  0.90060    1.20     0.27    
+    Age                                     -0.31889  0.02302  191.95   <2e-16 ***
+    SexMale                                  0.37989  0.87185    0.19     0.66    
+    Body_Mass_Index                          0.05265  0.08539    0.38     0.54    
+    Months_From_Baseline:Diabetes_StatusYes -0.09418  0.01029   83.71   <2e-16 ***
+    ---
+    Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+    Correlation structure = exchangeable 
+    Estimated Scale Parameters:
+
+                Estimate Std.err
+    (Intercept)      337    10.7
+      Link = identity 
+
+    Estimated Correlation Parameters:
+          Estimate Std.err
+    alpha    0.982 0.00068
+    Number of clusters:   1750  Maximum cluster size: 4 
+
+## Model 2: AR-1
+
+``` r
+Model2_Hypertension_AR1 <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline + Hypertension_Status + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "ar1" )
+
+
+summary(Model2_Hypertension_AR1)
+```
+
+    Call:
+    geeglm(formula = Estimated_GFR ~ Months_From_Baseline + Hypertension_Status + 
+        Age + Sex + Body_Mass_Index, family = gaussian(link = "identity"), 
+        data = chronic_data, id = Patient_ID, waves = Visit_Number, 
+        corstr = "ar1")
+
+     Coefficients:
+                           Estimate  Std.err    Wald Pr(>|W|)    
+    (Intercept)            84.12031  2.73613  945.21   <2e-16 ***
+    Months_From_Baseline   -0.29853  0.00533 3133.94   <2e-16 ***
+    Hypertension_StatusYes -2.74317  0.87997    9.72   0.0018 ** 
+    Age                    -0.31848  0.02303  191.19   <2e-16 ***
+    SexMale                 0.30965  0.87304    0.13   0.7228    
+    Body_Mass_Index         0.06952  0.08550    0.66   0.4162    
+    ---
+    Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+    Correlation structure = ar1 
+    Estimated Scale Parameters:
+
+                Estimate Std.err
+    (Intercept)      337    10.6
+      Link = identity 
+
+    Estimated Correlation Parameters:
+          Estimate  Std.err
+    alpha     0.99 0.000485
+    Number of clusters:   1750  Maximum cluster size: 4 
+
+## Model 2 Exchangeable
+
+``` r
+Model2_Hypertension_EXCH <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline + Hypertension_Status + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "exchangeable" )
+
+
+
+summary(Model2_Hypertension_EXCH)
+```
+
+    Call:
+    geeglm(formula = Estimated_GFR ~ Months_From_Baseline + Hypertension_Status + 
+        Age + Sex + Body_Mass_Index, family = gaussian(link = "identity"), 
+        data = chronic_data, id = Patient_ID, waves = Visit_Number, 
+        corstr = "exchangeable")
+
+     Coefficients:
+                           Estimate  Std.err    Wald Pr(>|W|)    
+    (Intercept)            84.06491  2.73166  947.06   <2e-16 ***
+    Months_From_Baseline   -0.30210  0.00515 3447.71   <2e-16 ***
+    Hypertension_StatusYes -2.70457  0.87794    9.49   0.0021 ** 
+    Age                    -0.31676  0.02295  190.46   <2e-16 ***
+    SexMale                 0.40199  0.87083    0.21   0.6444    
+    Body_Mass_Index         0.06540  0.08556    0.58   0.4446    
+    ---
+    Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+    Correlation structure = exchangeable 
+    Estimated Scale Parameters:
+
+                Estimate Std.err
+    (Intercept)      337    10.6
+      Link = identity 
+
+    Estimated Correlation Parameters:
+          Estimate  Std.err
+    alpha    0.981 0.000691
+    Number of clusters:   1750  Maximum cluster size: 4 
+
+## Model 3: AR-1
+
+``` r
+Model3_Med_Adhere_AR1 <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline + Medication_Adherence + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "ar1" )
+
+
+summary(Model3_Med_Adhere_AR1)
+```
+
+    Call:
+    geeglm(formula = Estimated_GFR ~ Months_From_Baseline + Medication_Adherence + 
+        Age + Sex + Body_Mass_Index, family = gaussian(link = "identity"), 
+        data = chronic_data, id = Patient_ID, waves = Visit_Number, 
+        corstr = "ar1")
+
+     Coefficients:
+                                 Estimate  Std.err    Wald Pr(>|W|)    
+    (Intercept)                  82.02770  2.73433  899.95   <2e-16 ***
+    Months_From_Baseline         -0.29853  0.00533 3133.94   <2e-16 ***
+    Medication_AdherenceModerate  0.40874  1.12923    0.13    0.717    
+    Medication_AdherenceHigh      2.22090  1.19103    3.48    0.062 .  
+    Age                          -0.31987  0.02324  189.45   <2e-16 ***
+    SexMale                       0.30608  0.87421    0.12    0.726    
+    Body_Mass_Index               0.05845  0.08515    0.47    0.492    
+    ---
+    Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+    Correlation structure = ar1 
+    Estimated Scale Parameters:
+
+                Estimate Std.err
+    (Intercept)      338    10.7
+      Link = identity 
+
+    Estimated Correlation Parameters:
+          Estimate  Std.err
+    alpha     0.99 0.000487
+    Number of clusters:   1750  Maximum cluster size: 4 
+
+## Model 3: Exchangeable
+
+``` r
+Model3_Med_Adhere_EXCH <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline + Medication_Adherence + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "exchangeable" )
+
+
+
+summary(Model3_Med_Adhere_EXCH)
+```
+
+    Call:
+    geeglm(formula = Estimated_GFR ~ Months_From_Baseline + Medication_Adherence + 
+        Age + Sex + Body_Mass_Index, family = gaussian(link = "identity"), 
+        data = chronic_data, id = Patient_ID, waves = Visit_Number, 
+        corstr = "exchangeable")
+
+     Coefficients:
+                                 Estimate  Std.err    Wald Pr(>|W|)    
+    (Intercept)                  81.99545  2.73372  899.65   <2e-16 ***
+    Months_From_Baseline         -0.30210  0.00515 3447.71   <2e-16 ***
+    Medication_AdherenceModerate  0.45640  1.12501    0.16    0.685    
+    Medication_AdherenceHigh      2.12640  1.18874    3.20    0.074 .  
+    Age                          -0.31819  0.02316  188.83   <2e-16 ***
+    SexMale                       0.39893  0.87203    0.21    0.647    
+    Body_Mass_Index               0.05475  0.08521    0.41    0.521    
+    ---
+    Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+    Correlation structure = exchangeable 
+    Estimated Scale Parameters:
+
+                Estimate Std.err
+    (Intercept)      338    10.7
+      Link = identity 
+
+    Estimated Correlation Parameters:
+          Estimate  Std.err
+    alpha    0.981 0.000693
+    Number of clusters:   1750  Maximum cluster size: 4 

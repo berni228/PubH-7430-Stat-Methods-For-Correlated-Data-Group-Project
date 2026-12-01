@@ -10,18 +10,27 @@ execute:
 
 [Link to Dataset](https://www.kaggle.com/datasets/zara2099/chronic-disease-ehr-dataset?resource=download)
 
-
 ```{r}
 
 library(readr)
 library(tidyverse)
 library(knitr)
 library(ggplot2)
-library(gtsummary)
+library(broom)
 library(gt)
+library(geepack)
 
-chronic_data <- read_csv("Chronic_Disease_EHR_Dataset.csv") 
+chronic_data <- read_csv("Chronic_Disease_EHR_Dataset.csv") %>%
+#  mutate(Months_From_Baseline = as.factor(Months_From_Baseline)) %>%
+  mutate(Patient_ID = as.factor(Patient_ID))
 
+
+chronic_data <- chronic_data %>%
+  mutate(Medication_Adherence = fct_relevel(Medication_Adherence, "Low", "Moderate", "High"))
+
+  
+
+glimpse(chronic_data)
 
 ```
 
@@ -127,55 +136,106 @@ ggplot(sample_data, aes(x= Visit_Number, y = Estimated_GFR, group = Patient_ID )
 
 # Fitting the Model
 
-We will be fitting a GLM with an identity link.
-
+## Model 1 AR-1
 
 ```{r}
 
+Model1_AR1 <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "ar1"
+)
 
+summary(Model1_AR1)
 
 
 ```
 
-# Table 1
-
+## Model 1 Exchangeable
 ```{r}
-sample_data_wide <- reshape(data = sample_data,
-                            idvar = "Patient_ID",
-                            v.names = "Estimated_GFR",
-                            timevar = "Months_From_Baseline",
-                            direction = "wide")
 
-sample_data_wide$Hypertension_Status <- sample_data_wide$Hypertension_Status %>%
-  as.factor() %>%
-  relevel(ref = "No")
+Model1_GEE_exch <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "exchangeable" )
 
-sample_data_wide$Diabetes_Status <- sample_data_wide$Diabetes_Status %>%
-  as.factor() %>%
-  relevel(ref = "No")
-
-sample_data_wide$Medication_Adherence <- sample_data_wide$Medication_Adherence %>%
-  as.factor() %>%
-  factor(levels = c("Low", "Moderate", "High"))
-
-table1 <- tbl_summary(
-  sample_data_wide,
-  by = Diabetes_Status,
-  include = c(Hypertension_Status,
-              Age, Sex, Body_Mass_Index, Medication_Adherence),
-  label = list(
-    Hypertension_Status ~ "Participant has hypertension",
-    Medication_Adherence ~ "Medication adherence",
-    Body_Mass_Index ~ "Body mass index (kg/m^2)",
-    Age ~ "Age (years), baseline"
-    )
-  ) %>%
-  modify_header(
-                stat_1 = "Participant does not have diabetes (N = {n})",
-                stat_2 = "Participant has diabetes (N = {n})"
-  ) %>%
-  modify_caption(caption = "Summary of covariates at baseline.")
-table1
+summary(Model1_GEE_exch)
 ```
+
+
+
+## Model 2: AR-1
+```{r}
+Model2_Hypertension_AR1 <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline + Hypertension_Status + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "ar1" )
+
+
+summary(Model2_Hypertension_AR1)
+
+```
+
+
+## Model 2 Exchangeable
+```{r}
+
+
+Model2_Hypertension_EXCH <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline + Hypertension_Status + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "exchangeable" )
+
+
+
+summary(Model2_Hypertension_EXCH)
+```
+
+
+## Model 3: AR-1
+```{r}
+
+
+Model3_Med_Adhere_AR1 <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline + Medication_Adherence + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "ar1" )
+
+
+summary(Model3_Med_Adhere_AR1)
+```
+
+
+## Model 3: Exchangeable
+```{r}
+
+Model3_Med_Adhere_EXCH <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline + Medication_Adherence + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "exchangeable" )
+
+
+
+summary(Model3_Med_Adhere_EXCH)
+```
+
 
 

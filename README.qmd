@@ -16,8 +16,21 @@ library(readr)
 library(tidyverse)
 library(knitr)
 library(ggplot2)
+library(gtsummary)
+library(geepack)
 
-chronic_data <- read_csv("Chronic_Disease_EHR_Dataset.csv") 
+
+chronic_data <- read_csv("Chronic_Disease_EHR_Dataset.csv") %>%
+#  mutate(Months_From_Baseline = as.factor(Months_From_Baseline)) %>%
+  mutate(Patient_ID = as.factor(Patient_ID))
+
+
+chronic_data <- chronic_data %>%
+  mutate(Medication_Adherence = fct_relevel(Medication_Adherence, "Low", "Moderate", "High"))
+
+  
+
+glimpse(chronic_data)
 
 
 ```
@@ -119,23 +132,179 @@ ggplot(sample_data, aes(x= Visit_Number, y = Estimated_GFR, group = Patient_ID )
 ```
 
 
+# Table 1
+```{r}
+#| label: summary_table
+#| tbl-cap: "Summary Stats"
+
+
+chronic_data_wide <- reshape(data = chronic_data,
+                            idvar = "Patient_ID",
+                            v.names = "Estimated_GFR",
+                            timevar = "Months_From_Baseline",
+                            direction = "wide")
+
+chronic_data_wide$Hypertension_Status <- chronic_data_wide$Hypertension_Status %>%
+  as.factor() %>%
+  relevel(ref = "No")
+
+chronic_data_wide$Diabetes_Status <- chronic_data_wide$Diabetes_Status %>%
+  as.factor() %>%
+  relevel(ref = "No")
+
+chronic_data_wide$Medication_Adherence <- chronic_data_wide$Medication_Adherence %>%
+  as.factor() %>%
+  factor(levels = c("Low", "Moderate", "High"))
+
+table1 <- tbl_summary(
+  chronic_data_wide,
+  by = Diabetes_Status,
+  include = c(Hypertension_Status,
+              Age, Sex, Body_Mass_Index, Medication_Adherence),
+  label = list(
+    Hypertension_Status ~ "Participant has hypertension",
+    Medication_Adherence ~ "Medication adherence",
+    Body_Mass_Index ~ "Body mass index (kg/m^2)",
+    Age ~ "Age (years), baseline"
+    )
+  ) %>%
+  modify_header(
+                stat_1 = "Participant does not have diabetes (N = {n})",
+                stat_2 = "Participant has diabetes (N = {n})"
+  ) %>%
+  modify_caption(caption = "Summary of covariates at baseline.")
+
+table1
+```
 
 
 
 # Fitting the Model
 
-We will be fitting a GLM with an identity link.
+we will fit a generalized estimating equation (GEE) regressing eGFR on time and diabetes status, using the Gaussian variance function and the identity link. The working correlation structure will be autoregressive-1 (AR-1)
 
 
 ## Diabetes Model
 ```{r}
 
 
+Model1_GEE <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "ar1"
+)
+
+summary(Model1_GEE)
+
+
+library(broom)
+library(gt)
+
+# Turn model summary into a tidy tibble, then render as a gt table
+tidy(Model1_GEE) %>%
+  gt() %>%
+  fmt_number(columns = where(is.numeric), decimals =4 )
 
 
 ```
 
+```{r}
+Model1_GEE_exch <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "exchangeable" )
+
+summary(Model1_GEE_exch)
+
+tidy(Model1_GEE_exch) %>%
+  gt() %>%
+  fmt_number(columns = where(is.numeric), decimals =4 )
+```
+
+
+# Model 2 AR-1
+```{r}
+Model2_Hypertension_AR1 <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline + Hypertension_Status + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "ar1" )
+
+
+summary(Model2_Hypertension_AR1)
+
+# Turn model summary into a tidy tibble, then render as a gt table
+tidy(Model2_Hypertension_AR1) %>%
+  gt() %>%
+  fmt_number(columns = where(is.numeric), decimals =4 )
+
+```
+
+# Model 2 Exchangeable
+```{r}
+Model2_Hypertension_EXCH <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline + Hypertension_Status + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "exchangeable" )
 
 
 
+summary(Model2_Hypertension_EXCH)
+
+# Turn model summary into a tidy tibble, then render as a gt table
+tidy(Model2_Hypertension_EXCH) %>%
+  gt() %>%
+  fmt_number(columns = where(is.numeric), decimals =4 )
+
+```
+
+
+# Model 3
+```{r}
+
+Model3_Med_Adhere_AR1 <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline + Medication_Adherence + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "ar1" )
+
+
+summary(Model3_Med_Adhere_AR1)
+
+```
+
+
+```{r}
+Model3_Med_Adhere_EXCH <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline + Medication_Adherence + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "exchangeable" )
+
+
+
+summary(Model3_Med_Adhere_EXCH)
+
+
+tidy(Model3_Med_Adhere_EXCH) %>%
+  gt() %>%
+  fmt_number(columns = where(is.numeric), decimals =4 )
+
+
+```
 

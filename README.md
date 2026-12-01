@@ -18,6 +18,11 @@ library(geepack)
 chronic_data <- read_csv("Chronic_Disease_EHR_Dataset.csv") %>%
 #  mutate(Months_From_Baseline = as.factor(Months_From_Baseline)) %>%
   mutate(Patient_ID = as.factor(Patient_ID))
+
+
+chronic_data <- chronic_data %>%
+  mutate(Medication_Adherence = fct_relevel(Medication_Adherence, "Low", "Moderate", "High"))
+
   
 
 glimpse(chronic_data)
@@ -38,7 +43,7 @@ glimpse(chronic_data)
     $ Smoking_Status                  <chr> "Never", "Never", "Never", "Never", "F…
     $ Alcohol_Use                     <chr> "None", "None", "None", "None", "Occas…
     $ Physical_Activity_Level         <chr> "Moderate", "Moderate", "Moderate", "M…
-    $ Medication_Adherence            <chr> "Low", "Low", "Low", "Low", "Moderate"…
+    $ Medication_Adherence            <fct> Low, Low, Low, Low, Moderate, Moderate…
     $ Estimated_GFR                   <dbl> 45.67, 41.93, 43.44, 38.42, 61.79, 63.…
     $ Creatinine_mg_dL                <dbl> 1.93, 1.91, 1.86, 1.54, 1.35, 1.33, 1.…
     $ Blood_Urea_Nitrogen_mg_dL       <dbl> 28.37, 20.91, 26.91, 27.81, 18.22, 21.…
@@ -1645,10 +1650,10 @@ tidy(Model1_GEE_exch) %>%
 
 </div>
 
-# Model 2
+# Model 2 AR-1
 
 ``` r
-Model2_Hypertension <- geeglm(
+Model2_Hypertension_AR1 <- geeglm(
   Estimated_GFR ~ Months_From_Baseline + Hypertension_Status + Age + Sex + Body_Mass_Index,
   id     = Patient_ID,
   waves  = Visit_Number,
@@ -1657,7 +1662,7 @@ Model2_Hypertension <- geeglm(
   corstr = "ar1" )
 
 
-summary(Model2_Hypertension)
+summary(Model2_Hypertension_AR1)
 ```
 
     Call:
@@ -1691,7 +1696,7 @@ summary(Model2_Hypertension)
 
 ``` r
 # Turn model summary into a tidy tibble, then render as a gt table
-tidy(Model2_Hypertension) %>%
+tidy(Model2_Hypertension_AR1) %>%
   gt() %>%
   fmt_number(columns = where(is.numeric), decimals =4 )
 ```
@@ -2104,13 +2109,470 @@ tidy(Model2_Hypertension) %>%
 
 </div>
 
+# Model 2 Exchangeable
+
+``` r
+Model2_Hypertension_EXCH <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline + Hypertension_Status + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "exchangeable" )
+
+
+
+summary(Model2_Hypertension_EXCH)
+```
+
+    Call:
+    geeglm(formula = Estimated_GFR ~ Months_From_Baseline + Hypertension_Status + 
+        Age + Sex + Body_Mass_Index, family = gaussian(link = "identity"), 
+        data = chronic_data, id = Patient_ID, waves = Visit_Number, 
+        corstr = "exchangeable")
+
+     Coefficients:
+                           Estimate  Std.err    Wald Pr(>|W|)    
+    (Intercept)            84.06491  2.73166  947.06   <2e-16 ***
+    Months_From_Baseline   -0.30210  0.00515 3447.71   <2e-16 ***
+    Hypertension_StatusYes -2.70457  0.87794    9.49   0.0021 ** 
+    Age                    -0.31676  0.02295  190.46   <2e-16 ***
+    SexMale                 0.40199  0.87083    0.21   0.6444    
+    Body_Mass_Index         0.06540  0.08556    0.58   0.4446    
+    ---
+    Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+    Correlation structure = exchangeable 
+    Estimated Scale Parameters:
+
+                Estimate Std.err
+    (Intercept)      337    10.6
+      Link = identity 
+
+    Estimated Correlation Parameters:
+          Estimate  Std.err
+    alpha    0.981 0.000691
+    Number of clusters:   1750  Maximum cluster size: 4 
+
+``` r
+# Turn model summary into a tidy tibble, then render as a gt table
+tidy(Model2_Hypertension_EXCH) %>%
+  gt() %>%
+  fmt_number(columns = where(is.numeric), decimals =4 )
+```
+
+<div id="cdcwcpbowc" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#cdcwcpbowc table {
+  font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+&#10;#cdcwcpbowc thead, #cdcwcpbowc tbody, #cdcwcpbowc tfoot, #cdcwcpbowc tr, #cdcwcpbowc td, #cdcwcpbowc th {
+  border-style: none;
+}
+&#10;#cdcwcpbowc p {
+  margin: 0;
+  padding: 0;
+}
+&#10;#cdcwcpbowc .gt_table {
+  display: table;
+  border-collapse: collapse;
+  line-height: normal;
+  margin-left: auto;
+  margin-right: auto;
+  color: #333333;
+  font-size: 16px;
+  font-weight: normal;
+  font-style: normal;
+  background-color: #FFFFFF;
+  width: auto;
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #A8A8A8;
+  border-right-style: none;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #A8A8A8;
+  border-left-style: none;
+  border-left-width: 2px;
+  border-left-color: #D3D3D3;
+}
+&#10;#cdcwcpbowc .gt_caption {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+&#10;#cdcwcpbowc .gt_title {
+  color: #333333;
+  font-size: 125%;
+  font-weight: initial;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-bottom-color: #FFFFFF;
+  border-bottom-width: 0;
+}
+&#10;#cdcwcpbowc .gt_subtitle {
+  color: #333333;
+  font-size: 85%;
+  font-weight: initial;
+  padding-top: 3px;
+  padding-bottom: 5px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-top-color: #FFFFFF;
+  border-top-width: 0;
+}
+&#10;#cdcwcpbowc .gt_heading {
+  background-color: #FFFFFF;
+  text-align: center;
+  border-bottom-color: #FFFFFF;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+}
+&#10;#cdcwcpbowc .gt_bottom_border {
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+}
+&#10;#cdcwcpbowc .gt_col_headings {
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+}
+&#10;#cdcwcpbowc .gt_col_heading {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: normal;
+  text-transform: inherit;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+  vertical-align: bottom;
+  padding-top: 5px;
+  padding-bottom: 6px;
+  padding-left: 5px;
+  padding-right: 5px;
+  overflow-x: hidden;
+}
+&#10;#cdcwcpbowc .gt_column_spanner_outer {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: normal;
+  text-transform: inherit;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+&#10;#cdcwcpbowc .gt_column_spanner_outer:first-child {
+  padding-left: 0;
+}
+&#10;#cdcwcpbowc .gt_column_spanner_outer:last-child {
+  padding-right: 0;
+}
+&#10;#cdcwcpbowc .gt_column_spanner {
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  vertical-align: bottom;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  overflow-x: hidden;
+  display: inline-block;
+  width: 100%;
+}
+&#10;#cdcwcpbowc .gt_spanner_row {
+  border-bottom-style: hidden;
+}
+&#10;#cdcwcpbowc .gt_group_heading {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  text-transform: inherit;
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+  vertical-align: middle;
+  text-align: left;
+}
+&#10;#cdcwcpbowc .gt_empty_group_heading {
+  padding: 0.5px;
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  vertical-align: middle;
+}
+&#10;#cdcwcpbowc .gt_from_md > :first-child {
+  margin-top: 0;
+}
+&#10;#cdcwcpbowc .gt_from_md > :last-child {
+  margin-bottom: 0;
+}
+&#10;#cdcwcpbowc .gt_row {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  margin: 10px;
+  border-top-style: solid;
+  border-top-width: 1px;
+  border-top-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+  vertical-align: middle;
+  overflow-x: hidden;
+}
+&#10;#cdcwcpbowc .gt_stub {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  text-transform: inherit;
+  border-right-style: solid;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+&#10;#cdcwcpbowc .gt_stub_row_group {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  text-transform: inherit;
+  border-right-style: solid;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+  padding-left: 5px;
+  padding-right: 5px;
+  vertical-align: top;
+}
+&#10;#cdcwcpbowc .gt_row_group_first td {
+  border-top-width: 2px;
+}
+&#10;#cdcwcpbowc .gt_row_group_first th {
+  border-top-width: 2px;
+}
+&#10;#cdcwcpbowc .gt_summary_row {
+  color: #333333;
+  background-color: #FFFFFF;
+  text-transform: inherit;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+&#10;#cdcwcpbowc .gt_first_summary_row {
+  border-top-style: solid;
+  border-top-color: #D3D3D3;
+}
+&#10;#cdcwcpbowc .gt_first_summary_row.thick {
+  border-top-width: 2px;
+}
+&#10;#cdcwcpbowc .gt_last_summary_row {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+}
+&#10;#cdcwcpbowc .gt_grand_summary_row {
+  color: #333333;
+  background-color: #FFFFFF;
+  text-transform: inherit;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+&#10;#cdcwcpbowc .gt_first_grand_summary_row {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-top-style: double;
+  border-top-width: 6px;
+  border-top-color: #D3D3D3;
+}
+&#10;#cdcwcpbowc .gt_last_grand_summary_row_top {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-bottom-style: double;
+  border-bottom-width: 6px;
+  border-bottom-color: #D3D3D3;
+}
+&#10;#cdcwcpbowc .gt_striped {
+  background-color: rgba(128, 128, 128, 0.05);
+}
+&#10;#cdcwcpbowc .gt_table_body {
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+}
+&#10;#cdcwcpbowc .gt_footnotes {
+  color: #333333;
+  background-color: #FFFFFF;
+  border-bottom-style: none;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 2px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+}
+&#10;#cdcwcpbowc .gt_footnote {
+  margin: 0px;
+  font-size: 90%;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+&#10;#cdcwcpbowc .gt_sourcenotes {
+  color: #333333;
+  background-color: #FFFFFF;
+  border-bottom-style: none;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 2px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+}
+&#10;#cdcwcpbowc .gt_sourcenote {
+  font-size: 90%;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+&#10;#cdcwcpbowc .gt_left {
+  text-align: left;
+}
+&#10;#cdcwcpbowc .gt_center {
+  text-align: center;
+}
+&#10;#cdcwcpbowc .gt_right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+&#10;#cdcwcpbowc .gt_font_normal {
+  font-weight: normal;
+}
+&#10;#cdcwcpbowc .gt_font_bold {
+  font-weight: bold;
+}
+&#10;#cdcwcpbowc .gt_font_italic {
+  font-style: italic;
+}
+&#10;#cdcwcpbowc .gt_super {
+  font-size: 65%;
+}
+&#10;#cdcwcpbowc .gt_footnote_marks {
+  font-size: 75%;
+  vertical-align: 0.4em;
+  position: initial;
+}
+&#10;#cdcwcpbowc .gt_asterisk {
+  font-size: 100%;
+  vertical-align: 0;
+}
+&#10;#cdcwcpbowc .gt_indent_1 {
+  text-indent: 5px;
+}
+&#10;#cdcwcpbowc .gt_indent_2 {
+  text-indent: 10px;
+}
+&#10;#cdcwcpbowc .gt_indent_3 {
+  text-indent: 15px;
+}
+&#10;#cdcwcpbowc .gt_indent_4 {
+  text-indent: 20px;
+}
+&#10;#cdcwcpbowc .gt_indent_5 {
+  text-indent: 25px;
+}
+&#10;#cdcwcpbowc .katex-display {
+  display: inline-flex !important;
+  margin-bottom: 0.75em !important;
+}
+&#10;#cdcwcpbowc div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+  height: 0px !important;
+}
+</style>
+
+| term                   | estimate | std.error | statistic  | p.value |
+|------------------------|----------|-----------|------------|---------|
+| (Intercept)            | 84.0649  | 2.7317    | 947.0556   | 0.0000  |
+| Months_From_Baseline   | −0.3021  | 0.0051    | 3,447.7073 | 0.0000  |
+| Hypertension_StatusYes | −2.7046  | 0.8779    | 9.4900     | 0.0021  |
+| Age                    | −0.3168  | 0.0230    | 190.4623   | 0.0000  |
+| SexMale                | 0.4020   | 0.8708    | 0.2131     | 0.6444  |
+| Body_Mass_Index        | 0.0654   | 0.0856    | 0.5843     | 0.4446  |
+
+</div>
+
 # Model 3
 
 ``` r
-chronic_data <- chronic_data %>%
-  mutate(Medication_Adherence = fct_relevel(Medication_Adherence, "Low", "Moderate", "High"))
-
-Model3_med <- geeglm(
+Model3_Med_Adhere_AR1 <- geeglm(
   Estimated_GFR ~ Months_From_Baseline + Medication_Adherence + Age + Sex + Body_Mass_Index,
   id     = Patient_ID,
   waves  = Visit_Number,
@@ -2119,8 +2581,7 @@ Model3_med <- geeglm(
   corstr = "ar1" )
 
 
-
-summary(Model3_med)
+summary(Model3_Med_Adhere_AR1)
 ```
 
     Call:
@@ -2152,3 +2613,462 @@ summary(Model3_med)
           Estimate  Std.err
     alpha     0.99 0.000487
     Number of clusters:   1750  Maximum cluster size: 4 
+
+``` r
+Model3_Med_Adhere_EXCH <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline + Medication_Adherence + Age + Sex + Body_Mass_Index,
+  id     = Patient_ID,
+  waves  = Visit_Number,
+  family = gaussian(link = "identity"),
+  data   = chronic_data,
+  corstr = "exchangeable" )
+
+
+
+summary(Model3_Med_Adhere_EXCH)
+```
+
+    Call:
+    geeglm(formula = Estimated_GFR ~ Months_From_Baseline + Medication_Adherence + 
+        Age + Sex + Body_Mass_Index, family = gaussian(link = "identity"), 
+        data = chronic_data, id = Patient_ID, waves = Visit_Number, 
+        corstr = "exchangeable")
+
+     Coefficients:
+                                 Estimate  Std.err    Wald Pr(>|W|)    
+    (Intercept)                  81.99545  2.73372  899.65   <2e-16 ***
+    Months_From_Baseline         -0.30210  0.00515 3447.71   <2e-16 ***
+    Medication_AdherenceModerate  0.45640  1.12501    0.16    0.685    
+    Medication_AdherenceHigh      2.12640  1.18874    3.20    0.074 .  
+    Age                          -0.31819  0.02316  188.83   <2e-16 ***
+    SexMale                       0.39893  0.87203    0.21    0.647    
+    Body_Mass_Index               0.05475  0.08521    0.41    0.521    
+    ---
+    Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+    Correlation structure = exchangeable 
+    Estimated Scale Parameters:
+
+                Estimate Std.err
+    (Intercept)      338    10.7
+      Link = identity 
+
+    Estimated Correlation Parameters:
+          Estimate  Std.err
+    alpha    0.981 0.000693
+    Number of clusters:   1750  Maximum cluster size: 4 
+
+``` r
+tidy(Model3_Med_Adhere_EXCH) %>%
+  gt() %>%
+  fmt_number(columns = where(is.numeric), decimals =4 )
+```
+
+<div id="igidbvzlik" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#igidbvzlik table {
+  font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+&#10;#igidbvzlik thead, #igidbvzlik tbody, #igidbvzlik tfoot, #igidbvzlik tr, #igidbvzlik td, #igidbvzlik th {
+  border-style: none;
+}
+&#10;#igidbvzlik p {
+  margin: 0;
+  padding: 0;
+}
+&#10;#igidbvzlik .gt_table {
+  display: table;
+  border-collapse: collapse;
+  line-height: normal;
+  margin-left: auto;
+  margin-right: auto;
+  color: #333333;
+  font-size: 16px;
+  font-weight: normal;
+  font-style: normal;
+  background-color: #FFFFFF;
+  width: auto;
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #A8A8A8;
+  border-right-style: none;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #A8A8A8;
+  border-left-style: none;
+  border-left-width: 2px;
+  border-left-color: #D3D3D3;
+}
+&#10;#igidbvzlik .gt_caption {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+&#10;#igidbvzlik .gt_title {
+  color: #333333;
+  font-size: 125%;
+  font-weight: initial;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-bottom-color: #FFFFFF;
+  border-bottom-width: 0;
+}
+&#10;#igidbvzlik .gt_subtitle {
+  color: #333333;
+  font-size: 85%;
+  font-weight: initial;
+  padding-top: 3px;
+  padding-bottom: 5px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-top-color: #FFFFFF;
+  border-top-width: 0;
+}
+&#10;#igidbvzlik .gt_heading {
+  background-color: #FFFFFF;
+  text-align: center;
+  border-bottom-color: #FFFFFF;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+}
+&#10;#igidbvzlik .gt_bottom_border {
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+}
+&#10;#igidbvzlik .gt_col_headings {
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+}
+&#10;#igidbvzlik .gt_col_heading {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: normal;
+  text-transform: inherit;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+  vertical-align: bottom;
+  padding-top: 5px;
+  padding-bottom: 6px;
+  padding-left: 5px;
+  padding-right: 5px;
+  overflow-x: hidden;
+}
+&#10;#igidbvzlik .gt_column_spanner_outer {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: normal;
+  text-transform: inherit;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+&#10;#igidbvzlik .gt_column_spanner_outer:first-child {
+  padding-left: 0;
+}
+&#10;#igidbvzlik .gt_column_spanner_outer:last-child {
+  padding-right: 0;
+}
+&#10;#igidbvzlik .gt_column_spanner {
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  vertical-align: bottom;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  overflow-x: hidden;
+  display: inline-block;
+  width: 100%;
+}
+&#10;#igidbvzlik .gt_spanner_row {
+  border-bottom-style: hidden;
+}
+&#10;#igidbvzlik .gt_group_heading {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  text-transform: inherit;
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+  vertical-align: middle;
+  text-align: left;
+}
+&#10;#igidbvzlik .gt_empty_group_heading {
+  padding: 0.5px;
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  vertical-align: middle;
+}
+&#10;#igidbvzlik .gt_from_md > :first-child {
+  margin-top: 0;
+}
+&#10;#igidbvzlik .gt_from_md > :last-child {
+  margin-bottom: 0;
+}
+&#10;#igidbvzlik .gt_row {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  margin: 10px;
+  border-top-style: solid;
+  border-top-width: 1px;
+  border-top-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+  vertical-align: middle;
+  overflow-x: hidden;
+}
+&#10;#igidbvzlik .gt_stub {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  text-transform: inherit;
+  border-right-style: solid;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+&#10;#igidbvzlik .gt_stub_row_group {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  text-transform: inherit;
+  border-right-style: solid;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+  padding-left: 5px;
+  padding-right: 5px;
+  vertical-align: top;
+}
+&#10;#igidbvzlik .gt_row_group_first td {
+  border-top-width: 2px;
+}
+&#10;#igidbvzlik .gt_row_group_first th {
+  border-top-width: 2px;
+}
+&#10;#igidbvzlik .gt_summary_row {
+  color: #333333;
+  background-color: #FFFFFF;
+  text-transform: inherit;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+&#10;#igidbvzlik .gt_first_summary_row {
+  border-top-style: solid;
+  border-top-color: #D3D3D3;
+}
+&#10;#igidbvzlik .gt_first_summary_row.thick {
+  border-top-width: 2px;
+}
+&#10;#igidbvzlik .gt_last_summary_row {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+}
+&#10;#igidbvzlik .gt_grand_summary_row {
+  color: #333333;
+  background-color: #FFFFFF;
+  text-transform: inherit;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+&#10;#igidbvzlik .gt_first_grand_summary_row {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-top-style: double;
+  border-top-width: 6px;
+  border-top-color: #D3D3D3;
+}
+&#10;#igidbvzlik .gt_last_grand_summary_row_top {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-bottom-style: double;
+  border-bottom-width: 6px;
+  border-bottom-color: #D3D3D3;
+}
+&#10;#igidbvzlik .gt_striped {
+  background-color: rgba(128, 128, 128, 0.05);
+}
+&#10;#igidbvzlik .gt_table_body {
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+}
+&#10;#igidbvzlik .gt_footnotes {
+  color: #333333;
+  background-color: #FFFFFF;
+  border-bottom-style: none;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 2px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+}
+&#10;#igidbvzlik .gt_footnote {
+  margin: 0px;
+  font-size: 90%;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+&#10;#igidbvzlik .gt_sourcenotes {
+  color: #333333;
+  background-color: #FFFFFF;
+  border-bottom-style: none;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 2px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+}
+&#10;#igidbvzlik .gt_sourcenote {
+  font-size: 90%;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+&#10;#igidbvzlik .gt_left {
+  text-align: left;
+}
+&#10;#igidbvzlik .gt_center {
+  text-align: center;
+}
+&#10;#igidbvzlik .gt_right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+&#10;#igidbvzlik .gt_font_normal {
+  font-weight: normal;
+}
+&#10;#igidbvzlik .gt_font_bold {
+  font-weight: bold;
+}
+&#10;#igidbvzlik .gt_font_italic {
+  font-style: italic;
+}
+&#10;#igidbvzlik .gt_super {
+  font-size: 65%;
+}
+&#10;#igidbvzlik .gt_footnote_marks {
+  font-size: 75%;
+  vertical-align: 0.4em;
+  position: initial;
+}
+&#10;#igidbvzlik .gt_asterisk {
+  font-size: 100%;
+  vertical-align: 0;
+}
+&#10;#igidbvzlik .gt_indent_1 {
+  text-indent: 5px;
+}
+&#10;#igidbvzlik .gt_indent_2 {
+  text-indent: 10px;
+}
+&#10;#igidbvzlik .gt_indent_3 {
+  text-indent: 15px;
+}
+&#10;#igidbvzlik .gt_indent_4 {
+  text-indent: 20px;
+}
+&#10;#igidbvzlik .gt_indent_5 {
+  text-indent: 25px;
+}
+&#10;#igidbvzlik .katex-display {
+  display: inline-flex !important;
+  margin-bottom: 0.75em !important;
+}
+&#10;#igidbvzlik div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+  height: 0px !important;
+}
+</style>
+
+| term                         | estimate | std.error | statistic  | p.value |
+|------------------------------|----------|-----------|------------|---------|
+| (Intercept)                  | 81.9955  | 2.7337    | 899.6486   | 0.0000  |
+| Months_From_Baseline         | −0.3021  | 0.0051    | 3,447.7073 | 0.0000  |
+| Medication_AdherenceModerate | 0.4564   | 1.1250    | 0.1646     | 0.6850  |
+| Medication_AdherenceHigh     | 2.1264   | 1.1887    | 3.1997     | 0.0737  |
+| Age                          | −0.3182  | 0.0232    | 188.8250   | 0.0000  |
+| SexMale                      | 0.3989   | 0.8720    | 0.2093     | 0.6473  |
+| Body_Mass_Index              | 0.0547   | 0.0852    | 0.4128     | 0.5205  |
+
+</div>

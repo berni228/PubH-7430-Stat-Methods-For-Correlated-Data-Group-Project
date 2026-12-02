@@ -194,73 +194,63 @@ status.**
 
 # Exploratory Data Analysis
 
-Our Primary outcome of interest is `Estimated_GFR`. or estimated
-glomerular filtration rate (eGFR), a continuous measure of kidney
-function.
+Our primary outcome is continuous. Because we are fitting a Gaussian GEE
+with an identity link, we want to explore the distribution of eGFR and
+identify potential outliers.
+
+## Distribution of eGFR
 
 ``` r
-ggplot(chronic_data, aes(x = Sex, y = Estimated_GFR, fill = Diabetes_Status)) +
-  geom_boxplot() +
-  theme(legend.position = "top") 
+ggplot(chronic_data, aes(x = Estimated_GFR)) +
+  geom_histogram(
+    aes(y = after_stat(density)),
+    bins = 30,
+    fill = "steelblue",
+    color = "white"
+  ) +
+  geom_density(linewidth = 1) +
+  theme_minimal() +
+  labs(
+    x = "Estimated GFR",
+    y = "Density"
+  )
 ```
 
-<div id="fig-boxplot-GFR-Sex-Diabetes">
+<div id="fig-distribution-GFR">
 
-![](README_files/figure-commonmark/fig-boxplot-GFR-Sex-Diabetes-1.png)
+![](README_files/figure-commonmark/fig-distribution-GFR-1.png)
 
-Figure 1: Box-Plot of Estimated GFR by Sex and Diabetes Status
+Figure 1: Distribution of Estimated GFR Across All Observations
 
 </div>
 
 ``` r
-ggplot(chronic_data, aes(x = Age, y = Estimated_GFR, color = Diabetes_Status)) +
-  geom_point(alpha = 0.75) +
-  facet_wrap( ~ Sex) +
-  theme(legend.position = "top") 
+ggplot(chronic_data, aes(x = Estimated_GFR)) +
+  geom_histogram(
+    bins = 30,
+    fill = "steelblue",
+    color = "white"
+  ) +
+  facet_wrap(~ Months_From_Baseline,
+             labeller = label_both) +
+  theme_minimal() +
+  labs(
+    x = "Estimated GFR",
+    y = "Frequency"
+  )
 ```
 
-<div id="fig-scatterplot-GFR-Age-Sex-Diabetes">
+<div id="fig-distribution-GFR-Time">
 
-![](README_files/figure-commonmark/fig-scatterplot-GFR-Age-Sex-Diabetes-1.png)
+![](README_files/figure-commonmark/fig-distribution-GFR-Time-1.png)
 
-Figure 2: Scatter Plot of Estimated GFR by Age, grouped by Sex and
-Diabetes Status
+Figure 2: Distribution of Estimated GFR at Baseline and 6, 12, and 18
+Months
 
 </div>
 
 ``` r
-ggplot(chronic_data, aes(x = Body_Mass_Index, y = Estimated_GFR, color = Diabetes_Status)) +
-  geom_point(alpha = 0.75) +
-  facet_wrap( ~ Sex) +
-  theme(legend.position = "top") 
-```
-
-<div id="fig-scatterplot-GFR-BMI-Sex-Diabetes">
-
-![](README_files/figure-commonmark/fig-scatterplot-GFR-BMI-Sex-Diabetes-1.png)
-
-Figure 3: Scatter Plot of Estimated GFR by BMI, grouped by Sex and
-Diabetes Status
-
-</div>
-
-``` r
-ggplot(chronic_data, (aes(x = as.factor(Visit_Number), y = Estimated_GFR, fill = Diabetes_Status))) +
-  geom_boxplot() +
-  theme(legend.position = "top") 
-```
-
-<div id="fig-boxplot-GFR-Visit-Diabetes">
-
-![](README_files/figure-commonmark/fig-boxplot-GFR-Visit-Diabetes-1.png)
-
-Figure 4: BoxPlot of Estimated GFR over time (Visit Number), by Diabetes
-Status
-
-</div>
-
-``` r
-# Taking a sample of the data so that it doesn't look so cluttered in the plot
+# Taking a sample of the data so that it doesn't look so cluttered in the spahghetti plot
 set.seed(123)
 
 n_subjects <- 200
@@ -271,21 +261,105 @@ sampled_ids <- chronic_data %>%
 
 sample_data <- chronic_data %>%
   semi_join(sampled_ids, by = "Patient_ID")
-
-
-# Spaghetti Plot
-ggplot(sample_data, aes(x= Visit_Number, y = Estimated_GFR, group = Patient_ID )) +
-  geom_line(alpha = 0.5) +
-  geom_point(alpha = 0.4) +
-  facet_wrap(~ Diabetes_Status) 
 ```
 
-<div id="fig-spaghettiplot-GFR-Vist">
+``` r
+ggplot(sample_data,
+       aes(x = Months_From_Baseline,
+           y = Estimated_GFR,
+           group = Patient_ID)) +
+  geom_line(alpha = 0.5) +
+  geom_point(alpha = 0.4) +
+  facet_wrap(~ Diabetes_Status,
+             labeller = label_both) +
+  scale_x_continuous(breaks = c(0, 6, 12, 18)) +
+  theme_minimal() +
+  labs(
+    x = "Months from Baseline",
+    y = "Estimated GFR"
+  )
+```
 
-![](README_files/figure-commonmark/fig-spaghettiplot-GFR-Vist-1.png)
+<div id="fig-spaghettiplot-GFR-Visit">
 
-Figure 5: Spaghetti Plot of Estimated GFR by Visit Number, grouped by
-Diabetes Status
+![](README_files/figure-commonmark/fig-spaghettiplot-GFR-Visit-1.png)
+
+Figure 3: Individual Estimated GFR Trajectories Over Time by Diabetes
+Status for 200 Randomly Selected Patients
+
+</div>
+
+## Observed mean eGFR trajectories
+
+``` r
+mean_trajectories <- chronic_data %>%
+  group_by(Diabetes_Status, Months_From_Baseline) %>%
+  summarize(
+    n = sum(!is.na(Estimated_GFR)),
+    Mean_GFR = mean(Estimated_GFR, na.rm = TRUE),
+    SD_GFR = sd(Estimated_GFR, na.rm = TRUE),
+    SE_GFR = SD_GFR / sqrt(n),
+    Lower_CI = Mean_GFR - 1.96 * SE_GFR,
+    Upper_CI = Mean_GFR + 1.96 * SE_GFR,
+    .groups = "drop"
+  )
+
+mean_trajectories %>%
+  kable(digits = 2)
+```
+
+<div id="tbl-Mean-GFR-Time-Diabetes">
+
+Table 1: Observed Mean Estimated GFR at Each Time Point by Diabetes
+Status
+
+<div class="cell-output-display">
+
+| Diabetes_Status | Months_From_Baseline | n | Mean_GFR | SD_GFR | SE_GFR | Lower_CI | Upper_CI |
+|:---|---:|---:|---:|---:|---:|---:|---:|
+| No | 0 | 1050 | 66.92 | 18.77 | 0.58 | 65.78 | 68.05 |
+| No | 6 | 1050 | 65.39 | 18.69 | 0.58 | 64.26 | 66.53 |
+| No | 12 | 1050 | 63.65 | 18.81 | 0.58 | 62.52 | 64.79 |
+| No | 18 | 1050 | 62.21 | 19.08 | 0.59 | 61.05 | 63.36 |
+| Yes | 0 | 700 | 66.16 | 19.86 | 0.75 | 64.69 | 67.63 |
+| Yes | 6 | 700 | 64.06 | 20.06 | 0.76 | 62.57 | 65.55 |
+| Yes | 12 | 700 | 61.66 | 20.15 | 0.76 | 60.17 | 63.15 |
+| Yes | 18 | 700 | 59.78 | 20.21 | 0.76 | 58.29 | 61.28 |
+
+</div>
+
+</div>
+
+``` r
+ggplot(
+  mean_trajectories,
+  aes(
+    x = Months_From_Baseline,
+    y = Mean_GFR,
+    color = Diabetes_Status,
+    fill = Diabetes_Status
+  )
+) +
+  geom_ribbon(aes(ymin = Lower_CI, ymax = Upper_CI),
+              alpha = 0.15,
+              color = NA) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 3) +
+  scale_x_continuous(breaks = c(0, 6, 12, 18)) +
+  theme_minimal() +
+  theme(legend.position = "top") +
+  labs(x = "Months from Baseline",
+       y = "Mean Estimated GFR",
+       color = "Diabetes Status",
+       fill = "Diabetes Status")
+```
+
+<div id="fig-Mean-GFR-Time-Diabetes">
+
+![](README_files/figure-commonmark/fig-Mean-GFR-Time-Diabetes-1.png)
+
+Figure 4: Observed Mean Estimated GFR Trajectories Over Time by Diabetes
+Status. Shaded Regions Represent Pointwise 95% Confidence Intervals.
 
 </div>
 

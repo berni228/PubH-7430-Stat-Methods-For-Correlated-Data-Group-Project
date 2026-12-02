@@ -10,6 +10,7 @@ execute:
 
 [Link to Dataset](https://www.kaggle.com/datasets/zara2099/chronic-disease-ehr-dataset?resource=download)
 
+# Data Preparation and Validating
 ```{r}
 
 library(readr)
@@ -19,33 +20,139 @@ library(ggplot2)
 library(broom)
 library(gt)
 library(geepack)
+library(gtsummary)
 
 chronic_data <- read_csv("Chronic_Disease_EHR_Dataset.csv") %>%
-#  mutate(Months_From_Baseline = as.factor(Months_From_Baseline)) %>%
-  mutate(Patient_ID = as.factor(Patient_ID))
-
-
-chronic_data <- chronic_data %>%
-  mutate(Medication_Adherence = fct_relevel(Medication_Adherence, "Low", "Moderate", "High"))
-
-  
-
-glimpse(chronic_data)
-
+  # Re-leveling variables/covaritates of interest
+  mutate(
+    Patient_ID = as.factor(Patient_ID),
+    Diabetes_Status = factor(Diabetes_Status, levels = c("No", "Yes")),
+    Hypertension_Status = factor(Hypertension_Status, levels = c("No", "Yes")),
+    Sex = factor(Sex, levels = c("Female", "Male")),
+    Medication_Adherence = factor(Medication_Adherence, levels = c("Low", "Moderate", "High"))
+  ) %>%
+  arrange(Patient_ID, Visit_Number)
 ```
 
+# Cluster Characteristics
 ```{r}
 chronic_data %>%
   group_by(Patient_ID) %>%
-  summarize(n_obs = n(), .groups = "drop") %>%
   summarize(
-    n_clusters = n(),                     # number of unique participants
-    avg_obs_per_cluster = mean(n_obs)
+    n_obs = n(),
+    .groups = "drop"
   ) %>%
-  kable() # outputs into nice table :D
+  summarize(
+    n_clusters = n(),
+    total_observations = sum(n_obs),
+    avg_obs_per_cluster = mean(n_obs),
+    min_obs_per_cluster = min(n_obs),
+    max_obs_per_cluster = max(n_obs)
+  ) %>%
+  kable()
 ```
 
 There are 1750 participants in this data set. With 4 observations on average per participant. 
+
+# Missing Data Assessment
+```{r}
+analysis_variables <- c(
+  "Patient_ID",
+  "Visit_Number",
+  "Months_From_Baseline",
+  "Estimated_GFR",
+  "Diabetes_Status",
+  "Hypertension_Status",
+  "Medication_Adherence",
+  "Age",
+  "Sex",
+  "Body_Mass_Index"
+)
+
+missing_data <- chronic_data %>%
+  select(all_of(analysis_variables)) %>%
+  summarize(
+    across(
+      everything(),
+      ~ sum(is.na(.x))
+    )
+  ) %>%
+  pivot_longer(
+    cols = everything(),
+    names_to = "Variable",
+    values_to = "Missing"
+  ) %>%
+  mutate(
+    Percent_Missing = round(
+      Missing / nrow(chronic_data) * 100, 2
+    )
+  )
+
+missing_data %>%
+  kable()
+```
+
+# Baseline Characteristics (Table 1)
+```{r}
+baseline_data <- chronic_data %>%
+  filter(Months_From_Baseline == 0)
+```
+
+```{r}
+table1 <- baseline_data %>%
+  select(
+    Diabetes_Status,
+    Age,
+    Sex,
+    Body_Mass_Index,
+    Estimated_GFR,
+    Hypertension_Status,
+    Medication_Adherence
+  ) %>%
+  tbl_summary(
+    by = Diabetes_Status,
+
+    statistic = list(
+      all_continuous() ~ "{mean} ({sd})",
+      all_categorical() ~ "{n} ({p}%)"
+    ),
+
+    type = list(
+      Sex ~ "categorical",
+      Hypertension_Status ~ "categorical",
+      Medication_Adherence ~ "categorical"
+    ),
+
+    digits = list(
+      all_continuous() ~ 2,
+      all_categorical() ~ c(0, 1)
+    ),
+
+    label = list(
+      Age ~ "Age (years)",
+      Sex ~ "Sex",
+      Body_Mass_Index ~ "Body mass index",
+      Estimated_GFR ~ "Baseline eGFR",
+      Hypertension_Status ~ "Hypertension status",
+      Medication_Adherence ~ "Medication adherence"
+    ),
+
+    missing = "no"
+  ) %>%
+  add_overall(last = FALSE) %>%
+  modify_header(
+    label = "**Characteristic**"
+  ) %>%
+  modify_spanning_header(
+    c(stat_1, stat_2) ~ "**Diabetes status**"
+  ) %>%
+  modify_caption(
+    "**Table 1. Baseline characteristics of the study population by diabetes status.**"
+  ) %>%
+  bold_labels()
+
+table1
+```
 
 # Exploratory Data Analysis
 

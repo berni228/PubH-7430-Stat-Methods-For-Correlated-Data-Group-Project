@@ -151,7 +151,9 @@ table1 <- baseline_data %>%
   ) %>%
   bold_labels()
 
-table1
+table1 %>%
+  # prevents the html blurb from showing up
+  as_kable(format = "pipe")
 ```
 
 # Exploratory Data Analysis

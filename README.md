@@ -6,7 +6,28 @@
 [Link to
 Dataset](https://www.kaggle.com/datasets/zara2099/chronic-disease-ehr-dataset?resource=download)
 
-# Data Preparation and Validating
+The purpose of this analysis is to examine changes in kidney function
+over time and evaluate whether these changes differ between patients
+with and without diabetes. Kidney function is represented by estimated
+glomerular filtration rate (eGFR).
+
+Our scientific objectives are:
+
+- **Primary Objective:** Evaluate whether changes in eGFR over time
+  differ between patients with and without diabetes.
+- **Secondary Objective 1:** Examine the association between
+  hypertension status and mean eGFR.
+- **Secondary Objective 2:** Examine the association between medication
+  adherence and mean eGFR.
+
+Because repeated measurements from the same patient are expected to be
+correlated, generalized estimating equations (GEE) will be used to
+account for within-patient correlation and estimate population-average
+associations.
+
+# Data Preparation and Validation
+
+## Importing and Preparing the Data
 
 ``` r
 library(readr)
@@ -19,19 +40,38 @@ library(geepack)
 library(gtsummary)
 
 chronic_data <- read_csv("Chronic_Disease_EHR_Dataset.csv") %>%
-  # Re-leveling variables/covaritates of interest
+
+  # Establish reference levels for categorical predictors
   mutate(
     Patient_ID = as.factor(Patient_ID),
     Diabetes_Status = factor(Diabetes_Status, levels = c("No", "Yes")),
     Hypertension_Status = factor(Hypertension_Status, levels = c("No", "Yes")),
     Sex = factor(Sex, levels = c("Female", "Male")),
-    Medication_Adherence = factor(Medication_Adherence, levels = c("Low", "Moderate", "High"))
+    Medication_Adherence = factor(
+      Medication_Adherence,
+      levels = c("Low", "Moderate", "High")
+    )
   ) %>%
-  # Important: since geeglm() assumes observations belonging to the same cluster appear in contiguous rows
+
+  # geeglm() assumes observations belonging to the same
+  # cluster appear in contiguous rows
   arrange(Patient_ID, Visit_Number)
 ```
 
-# Cluster Characteristics
+Categorical predictors are releveled to establish meaningful reference
+groups for the regression analyses. Patients without diabetes, patients
+without hypertension, females, and patients with low medication
+adherence serve as the respective reference categories.
+
+The data are sorted by patient ID and visit number to ensure that
+repeated observations belonging to the same patient are grouped together
+and ordered chronologically.
+
+## Cluster Characteristics
+
+Each patient represents a cluster containing repeated eGFR measurements.
+Observations within a patient are expected to be correlated, while
+observations from different patients are assumed to be independent.
 
 ``` r
 chronic_data %>%
@@ -50,16 +90,36 @@ chronic_data %>%
   kable()
 ```
 
+<div id="tbl-Cluster-Characteristics">
+
+Table 1: Summary of Patient Clusters and Repeated Observations
+
+<div class="cell-output-display">
+
 | n_clusters | total_observations | avg_obs_per_cluster | min_obs_per_cluster | max_obs_per_cluster |
 |---:|---:|---:|---:|---:|
 | 1750 | 7000 | 4 | 4 | 4 |
 
-There are 1750 participants in this data set. With 4 observations on
-average per participant.
+</div>
 
-# Missing Data Assessment
+</div>
+
+The dataset consists of 1,750 patients contributing 7,000 observations.
+Each patient contributes four observations, with measurements recorded
+at baseline and at 6, 12, and 18 months.
+
+The minimum and maximum cluster sizes are both four, indicating that all
+patients contribute the same number of observations.
+
+## Missing Data Assessment
+
+Missingness is assessed for all variables included in the planned
+statistical analyses. This is important because missing observations may
+affect the analysis population and the validity of statistical
+inference.
 
 ``` r
+# Variables included in the planned analyses
 analysis_variables <- c(
   "Patient_ID",
   "Visit_Number",
@@ -96,6 +156,13 @@ missing_data %>%
   kable()
 ```
 
+<div id="tbl-Missing-Data">
+
+Table 2: Missing Data Assessment for Variables Included in the
+Statistical Analyses
+
+<div class="cell-output-display">
+
 | Variable             | Missing | Percent_Missing |
 |:---------------------|--------:|----------------:|
 | Patient_ID           |       0 |               0 |
@@ -109,12 +176,33 @@ missing_data %>%
 | Sex                  |       0 |               0 |
 | Body_Mass_Index      |       0 |               0 |
 
-# Baseline Characteristics (Table 1)
+</div>
+
+</div>
+
+No missing values were identified among the outcome or predictors
+included in the statistical analyses. Therefore, no observations need to
+be excluded due to missingness in these variables, and no missing data
+imputation is necessary.
+
+# Baseline Characteristics
+
+Baseline characteristics are summarized overall and stratified by
+diabetes status to describe the study population and provide context for
+the primary and secondary analyses.
+
+Because the dataset contains repeated measurements, only observations
+recorded at month 0 are included in the baseline characteristics table.
+This prevents patients from being counted multiple times.
 
 ``` r
 baseline_data <- chronic_data %>%
   filter(Months_From_Baseline == 0)
 ```
+
+Continuous variables are summarized using means and standard deviations,
+while categorical variables are summarized using frequencies and
+percentages.
 
 ``` r
 table1 <- baseline_data %>%
@@ -128,6 +216,8 @@ table1 <- baseline_data %>%
     Medication_Adherence
   ) %>%
   tbl_summary(
+
+    # Stratify baseline characteristics by diabetes status
     by = Diabetes_Status,
 
     statistic = list(
@@ -135,6 +225,7 @@ table1 <- baseline_data %>%
       all_categorical() ~ "{n} ({p}%)"
     ),
 
+    # Display all levels of categorical variables
     type = list(
       Sex ~ "categorical",
       Hypertension_Status ~ "categorical",
@@ -157,6 +248,8 @@ table1 <- baseline_data %>%
 
     missing = "no"
   ) %>%
+
+  # Include an overall summary of the study population
   add_overall(last = FALSE) %>%
   modify_header(
     label = "**Characteristic**"
@@ -167,13 +260,14 @@ table1 <- baseline_data %>%
   bold_labels()
 
 table1 %>%
-  # prevents the html blurb from showing up
+
+  # Convert to a Markdown table for compatibility with GitHub
   as_kable(format = "pipe")
 ```
 
 <div id="tbl-Baseline-Characteristics">
 
-Table 1: Baseline Characteristics of the Study Population by Diabetes
+Table 3: Baseline Characteristics of the Study Population by Diabetes
 Status
 
 <div class="cell-output-display">
@@ -198,13 +292,28 @@ Status
 
 </div>
 
+*Note: Continuous variables are presented as mean (SD), and categorical
+variables are presented as n (%). Percentages are calculated within each
+column.*
+
+Of the 1,750 patients included in the study, 700 (40.0%) had diabetes
+and 1,050 (60.0%) did not have diabetes. The overall mean age was 56.55
+years (SD = 18.86), and the mean baseline eGFR was 66.61 (SD = 19.21).
+
+Baseline characteristics are presented descriptively without
+significance testing, consistent with the statistical analysis plan.
+
 # Exploratory Data Analysis
 
-Our primary outcome is continuous. Because we are fitting a Gaussian GEE
-with an identity link, we want to explore the distribution of eGFR and
-identify potential outliers.
+Our primary outcome of interest is `Estimated_GFR`, a continuous measure
+of kidney function.
 
 ## Distribution of eGFR
+
+Because a Gaussian variance function and identity link are proposed for
+our GEE models, we first examine the distribution of eGFR to identify
+potential skewness, extreme observations, and other distributional
+characteristics.
 
 ``` r
 ggplot(chronic_data, aes(x = Estimated_GFR)) +
@@ -230,6 +339,9 @@ Figure 1: Distribution of Estimated GFR Across All Observations
 
 </div>
 
+The distribution of eGFR is also examined separately at each time point
+to assess whether its distribution changes throughout the study period.
+
 ``` r
 ggplot(chronic_data, aes(x = Estimated_GFR)) +
   geom_histogram(
@@ -237,8 +349,10 @@ ggplot(chronic_data, aes(x = Estimated_GFR)) +
     fill = "steelblue",
     color = "white"
   ) +
-  facet_wrap(~ Months_From_Baseline,
-             labeller = label_both) +
+  facet_wrap(
+    ~ Months_From_Baseline,
+    labeller = label_both
+  ) +
   theme_minimal() +
   labs(
     x = "Estimated GFR",
@@ -255,30 +369,56 @@ Months
 
 </div>
 
+These plots provide a preliminary assessment of the outcome
+distribution. However, a Gaussian GEE does not require the marginal
+outcome distribution to be normally distributed. Pearson residual plots
+will be used later to assess the appropriateness of the specified mean
+and variance functions.
+
+## Individual Patient Trajectories
+
+Spaghetti plots are used to visualize repeated eGFR measurements within
+individual patients. These plots help identify patterns of change over
+time, within-patient variability, between-patient variability, and
+potentially unusual trajectories.
+
+Because the dataset includes 1,750 patients, a random sample of 200
+patients is selected to reduce visual overcrowding.
+
 ``` r
-# Taking a sample of the data so that it doesn't look so cluttered in the spahghetti plot
+# Set a seed to ensure reproducibility
 set.seed(123)
 
 n_subjects <- 200
 
+# Randomly sample patients rather than individual observations
 sampled_ids <- chronic_data %>%
   distinct(Patient_ID) %>%
   slice_sample(n = n_subjects)
 
+# Retain all repeated observations for selected patients
 sample_data <- chronic_data %>%
   semi_join(sampled_ids, by = "Patient_ID")
 ```
 
 ``` r
-ggplot(sample_data,
-       aes(x = Months_From_Baseline,
-           y = Estimated_GFR,
-           group = Patient_ID)) +
+ggplot(
+  sample_data,
+  aes(
+    x = Months_From_Baseline,
+    y = Estimated_GFR,
+    group = Patient_ID
+  )
+) +
   geom_line(alpha = 0.5) +
   geom_point(alpha = 0.4) +
-  facet_wrap(~ Diabetes_Status,
-             labeller = label_both) +
-  scale_x_continuous(breaks = c(0, 6, 12, 18)) +
+  facet_wrap(
+    ~ Diabetes_Status,
+    labeller = label_both
+  ) +
+  scale_x_continuous(
+    breaks = c(0, 6, 12, 18)
+  ) +
   theme_minimal() +
   labs(
     x = "Months from Baseline",
@@ -295,18 +435,38 @@ Status for 200 Randomly Selected Patients
 
 </div>
 
-## Observed mean eGFR trajectories
+Stratifying individual trajectories by diabetes status allows for an
+initial visual comparison of changes in kidney function between patients
+with and without diabetes.
+
+The random sample is used only for visualization. All eligible patients
+are retained in the statistical models.
+
+## Observed Mean eGFR Trajectories
+
+Mean eGFR is calculated at each time point separately for patients with
+and without diabetes. This provides an initial, unadjusted comparison of
+longitudinal trends between the two groups and helps assess whether
+treating time as a continuous linear predictor is reasonable.
 
 ``` r
 mean_trajectories <- chronic_data %>%
-  group_by(Diabetes_Status, Months_From_Baseline) %>%
+  group_by(
+    Diabetes_Status,
+    Months_From_Baseline
+  ) %>%
   summarize(
     n = sum(!is.na(Estimated_GFR)),
     Mean_GFR = mean(Estimated_GFR, na.rm = TRUE),
     SD_GFR = sd(Estimated_GFR, na.rm = TRUE),
+
+    # Standard error of the observed mean at each time point
     SE_GFR = SD_GFR / sqrt(n),
+
+    # Calculate pointwise 95% confidence intervals
     Lower_CI = Mean_GFR - 1.96 * SE_GFR,
     Upper_CI = Mean_GFR + 1.96 * SE_GFR,
+
     .groups = "drop"
   )
 
@@ -316,7 +476,7 @@ mean_trajectories %>%
 
 <div id="tbl-Mean-GFR-Time-Diabetes">
 
-Table 2: Observed Mean Estimated GFR at Each Time Point by Diabetes
+Table 4: Observed Mean Estimated GFR at Each Time Point by Diabetes
 Status
 
 <div class="cell-output-display">
@@ -346,18 +506,29 @@ ggplot(
     fill = Diabetes_Status
   )
 ) +
-  geom_ribbon(aes(ymin = Lower_CI, ymax = Upper_CI),
-              alpha = 0.15,
-              color = NA) +
+  geom_ribbon(
+    aes(
+      ymin = Lower_CI,
+      ymax = Upper_CI
+    ),
+    alpha = 0.15,
+    color = NA
+  ) +
   geom_line(linewidth = 1) +
   geom_point(size = 3) +
-  scale_x_continuous(breaks = c(0, 6, 12, 18)) +
+  scale_x_continuous(
+    breaks = c(0, 6, 12, 18)
+  ) +
   theme_minimal() +
-  theme(legend.position = "top") +
-  labs(x = "Months from Baseline",
-       y = "Mean Estimated GFR",
-       color = "Diabetes Status",
-       fill = "Diabetes Status")
+  theme(
+    legend.position = "top"
+  ) +
+  labs(
+    x = "Months from Baseline",
+    y = "Mean Estimated GFR",
+    color = "Diabetes Status",
+    fill = "Diabetes Status"
+  )
 ```
 
 <div id="fig-Mean-GFR-Time-Diabetes">
@@ -369,9 +540,28 @@ Status. Shaded Regions Represent Pointwise 95% Confidence Intervals.
 
 </div>
 
+Observed mean eGFR decreased over time in both diabetes groups. Among
+patients without diabetes, mean eGFR decreased from 66.92 at baseline to
+62.21 at 18 months. Among patients with diabetes, mean eGFR decreased
+from 66.16 at baseline to 59.78 at 18 months.
+
+Both groups demonstrate approximately linear mean trajectories, with a
+greater observed decline among patients with diabetes. These findings
+provide preliminary support for including time as a continuous predictor
+and a time-by-diabetes interaction in the primary GEE model.
+
+These observed trajectories are unadjusted for other covariates. The
+confidence intervals describe group means at individual time points
+rather than within-patient changes or differences between trajectories.
+
 # Correlation Structure
 
-## Reshaping data into wide format
+Repeated eGFR measurements from the same patient are expected to be
+correlated. Examining the empirical correlation structure helps
+characterize the extent of within-patient correlation and informs the
+selection of a working correlation structure for GEE.
+
+## Reshaping Data into Wide Format
 
 ``` r
 chronic_wide <- chronic_data %>%
@@ -387,6 +577,12 @@ chronic_wide <- chronic_data %>%
   )
 ```
 
+## Sample Correlation Matrix
+
+A sample Pearson correlation matrix is calculated to examine the
+strength and pattern of correlation between eGFR measurements across the
+four time points.
+
 ``` r
 gfr_correlation <- chronic_wide %>%
   select(
@@ -397,12 +593,19 @@ gfr_correlation <- chronic_wide %>%
   ) %>%
   cor(use = "complete.obs")
 
+# Assign more interpretable row and column names
 rownames(gfr_correlation) <- c(
-  "Baseline", "6 Months", "12 Months", "18 Months"
+  "Baseline", 
+  "6 Months", 
+  "12 Months", 
+  "18 Months"
 )
 
 colnames(gfr_correlation) <- c(
-  "Baseline", "6 Months", "12 Months", "18 Months"
+  "Baseline", 
+  "6 Months", 
+  "12 Months", 
+  "18 Months"
 )
 
 gfr_correlation %>%
@@ -411,7 +614,7 @@ gfr_correlation %>%
 
 <div id="tbl-Correlation-Matrix-GFR">
 
-Table 3: Sample Pearson Correlation Matrix of Estimated GFR Measurements
+Table 5: Sample Pearson Correlation Matrix of Estimated GFR Measurements
 Across the Four Time Points
 
 <div class="cell-output-display">
@@ -427,50 +630,154 @@ Across the Four Time Points
 
 </div>
 
-# Fitting the Model
+The sample Pearson correlations range from 0.979 to 0.985, indicating
+strong positive correlations between repeated eGFR measurements.
 
-## Model 1 AR-1
+Measurements taken six months apart have correlations of approximately
+0.985, while measurements taken farther apart have slightly lower
+correlations. This pattern provides preliminary support for an
+autoregressive-1 (AR-1) correlation structure, which assumes that
+correlations decrease as the temporal separation between observations
+increases.
+
+However, because the correlations are very similar across all pairs of
+time points, an exchangeable working correlation structure may also be
+reasonable.
+
+## Selection of Working Correlation Structure
+
+Two working correlation structures are considered:
+
+- **Autoregressive-1 (AR-1):** Assumes that correlations between
+  observations decrease as the number of time intervals separating them
+  increases.
+- **Exchangeable:** Assumes that all pairs of observations within the
+  same patient have the same correlation, regardless of their temporal
+  separation.
+
+AR-1 is selected as the primary working correlation structure, while
+exchangeable correlation is used for sensitivity analysis.
+
+The empirical correlation matrix describes correlations between the
+observed outcomes, whereas GEE working correlation parameters describe
+correlation after accounting for the specified mean and variance models.
+
+# Fitting the Models
+
+Generalized estimating equations (GEE) are used to estimate
+population-average associations between the predictors of interest and
+mean eGFR while accounting for correlation among repeated measurements
+from the same patient.
+
+All primary models use:
+
+- **Outcome:** Estimated GFR.
+- **Variance function:** Gaussian.
+- **Link function:** Identity.
+- **Cluster identifier:** Patient ID.
+- **Repeated measurement order:** Visit number.
+- **Working correlation structure:** AR-1.
+- **Significance level:** 0.05.
+
+The identity link allows regression coefficients to be interpreted
+directly as differences in mean eGFR or differences in rates of change
+in mean eGFR.
+
+GEE uses sandwich variance estimation to obtain standard errors that are
+robust to misspecification of the working correlation and variance
+structures, assuming a correctly specified mean model and a sufficiently
+large number of independent clusters.
+
+## Primary Objective: Diabetes and Changes in eGFR Over Time
+
+The primary objective is to determine whether patients with diabetes
+experience a greater decline in kidney function over time than patients
+without diabetes.
+
+The model includes time, diabetes status, a time-by-diabetes
+interaction, and age, sex, and BMI as additional covariates.
+
+The marginal mean model is:
+
+$$
+\begin{aligned}
+E(Y_{ij} \mid X_{ij}) ={}&
+\beta_0 +
+\beta_1 \text{Time}_{ij} \\
+&+ \beta_2 \text{Diabetes}_i \\
+&+ \beta_3
+(\text{Time}_{ij} \times \text{Diabetes}_i) \\
+&+ \beta_4 \text{Age}_i \\
+&+ \beta_5 \text{Male}_i \\
+&+ \beta_6 \text{BMI}_i
+\end{aligned}
+$$
+
+Where:
+
+- $i$ represents the patient.
+- $j$ represents the repeated measurement within a patient.
+- $Y_{ij}$ represents the eGFR measurement for patient $i$ at visit $j$.
+- $\beta_1$ represents the monthly change in mean eGFR among patients
+  without diabetes.
+- $\beta_2$ represents the difference in mean eGFR at baseline between
+  patients with and without diabetes.
+- $\beta_3$ represents the difference in monthly eGFR change between
+  patients with and without diabetes.
+
+All coefficient interpretations hold the other covariates constant. The
+model notation assumes that diabetes status, age, sex, and BMI retain
+their baseline values, as specified in the statistical analysis plan.
+
+The interaction coefficient, $\beta_3$, is the primary coefficient of
+interest.
+
+The corresponding hypotheses are:
+
+$$
+H_0: \beta_3 = 0
+$$
+
+$$
+H_A: \beta_3 \neq 0
+$$
+
+### Model 1: AR-1 Working Correlation
 
 ``` r
 Model1_AR1 <- geeglm(
-  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + Age + Sex + Body_Mass_Index,
-  id     = Patient_ID,
-  waves  = Visit_Number,
+  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status +
+    Age + Sex + Body_Mass_Index,
+
+  # Patient-level clusters
+  id = Patient_ID,
+
+  # Ordering of repeated observations
+  waves = Visit_Number,
+
   family = gaussian(link = "identity"),
-  data   = chronic_data,
+  data = chronic_data,
   corstr = "ar1"
 )
-```
 
-## Model 1 Exchangeable
-
-``` r
-Model1_GEE_exch <- geeglm(
-  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + Age + Sex + Body_Mass_Index,
-  id     = Patient_ID,
-  waves  = Visit_Number,
-  family = gaussian(link = "identity"),
-  data   = chronic_data,
-  corstr = "exchangeable" )
-
-summary(Model1_GEE_exch)
+summary(Model1_AR1)
 ```
 
     Call:
     geeglm(formula = Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + 
         Age + Sex + Body_Mass_Index, family = gaussian(link = "identity"), 
         data = chronic_data, id = Patient_ID, waves = Visit_Number, 
-        corstr = "exchangeable")
+        corstr = "ar1")
 
      Coefficients:
                                              Estimate   Std.err     Wald Pr(>|W|)
-    (Intercept)                             83.404371  2.743209  924.400   <2e-16
-    Months_From_Baseline                    -0.264429  0.006442 1684.861   <2e-16
-    Diabetes_StatusYes                      -0.984681  0.900596    1.195    0.274
-    Age                                     -0.318892  0.023017  191.953   <2e-16
-    SexMale                                  0.379892  0.871854    0.190    0.663
-    Body_Mass_Index                          0.052653  0.085392    0.380    0.537
-    Months_From_Baseline:Diabetes_StatusYes -0.094182  0.010294   83.707   <2e-16
+    (Intercept)                             83.433438  2.747310  922.285   <2e-16
+    Months_From_Baseline                    -0.261554  0.006695 1526.395   <2e-16
+    Diabetes_StatusYes                      -0.967516  0.902521    1.149    0.284
+    Age                                     -0.320624  0.023107  192.526   <2e-16
+    SexMale                                  0.288343  0.874308    0.109    0.742
+    Body_Mass_Index                          0.056679  0.085361    0.441    0.507
+    Months_From_Baseline:Diabetes_StatusYes -0.092435  0.010695   74.698   <2e-16
                                                
     (Intercept)                             ***
     Months_From_Baseline                    ***
@@ -482,7 +789,7 @@ summary(Model1_GEE_exch)
     ---
     Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
-    Correlation structure = exchangeable 
+    Correlation structure = ar1 
     Estimated Scale Parameters:
 
                 Estimate Std.err
@@ -490,21 +797,110 @@ summary(Model1_GEE_exch)
       Link = identity 
 
     Estimated Correlation Parameters:
-          Estimate   Std.err
-    alpha   0.9816 0.0006801
+          Estimate  Std.err
+    alpha   0.9905 0.000479
     Number of clusters:   1750  Maximum cluster size: 4 
 
-## Model 2: AR-1
+### Model 1: Exchangeable Working Correlation
+
+An exchangeable GEE is fitted using the same mean and variance functions
+to assess whether the results are sensitive to the choice of working
+correlation structure.
+
+``` r
+Model1_GEE_exch <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status +
+    Age + Sex + Body_Mass_Index,
+  id = Patient_ID,
+  waves = Visit_Number,
+  family = gaussian(link = "identity"),
+  data = chronic_data,
+  corstr = "exchangeable"
+)
+
+summary(Model1_GEE_exch)
+```
+
+    Call:
+    geeglm(formula = Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + 
+        Age + Sex + Body_Mass_Index, family = gaussian(link = "identity"), 
+        data = chronic_data, id = Patient_ID, waves = Visit_Number, 
+        corstr = "exchangeable")
+
+     Coefficients:
+                                            Estimate  Std.err    Wald Pr(>|W|)    
+    (Intercept)                             83.40437  2.74321  924.40   <2e-16 ***
+    Months_From_Baseline                    -0.26443  0.00644 1684.86   <2e-16 ***
+    Diabetes_StatusYes                      -0.98468  0.90060    1.20     0.27    
+    Age                                     -0.31889  0.02302  191.95   <2e-16 ***
+    SexMale                                  0.37989  0.87185    0.19     0.66    
+    Body_Mass_Index                          0.05265  0.08539    0.38     0.54    
+    Months_From_Baseline:Diabetes_StatusYes -0.09418  0.01029   83.71   <2e-16 ***
+    ---
+    Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+    Correlation structure = exchangeable 
+    Estimated Scale Parameters:
+
+                Estimate Std.err
+    (Intercept)      337    10.7
+      Link = identity 
+
+    Estimated Correlation Parameters:
+          Estimate Std.err
+    alpha    0.982 0.00068
+    Number of clusters:   1750  Maximum cluster size: 4 
+
+# Secondary Objective 1: Hypertension and Mean eGFR
+
+The first secondary objective is to examine the association between
+hypertension status and mean eGFR, adjusting for time, age, sex, and
+BMI.
+
+Unlike the primary analysis, an interaction with time is not included
+because the scientific question concerns differences in mean eGFR rather
+than differences in the rate of change over time.
+
+The marginal mean model is:
+
+$$
+\begin{aligned}
+E(Y_{ij} \mid X_{ij}) ={}&
+\beta_0 +
+\beta_1 \text{Time}_{ij} \\
+&+ \beta_2 \text{Hypertension}_{ij} \\
+&+ \beta_3 \text{Age}_i \\
+&+ \beta_4 \text{Male}_i \\
+&+ \beta_5 \text{BMI}_i
+\end{aligned}
+$$
+
+The primary coefficient of interest is $\beta_2$, which represents the
+adjusted difference in mean eGFR between patients with and without
+hypertension.
+
+The corresponding hypotheses are:
+
+$$
+H_0: \beta_2 = 0
+$$
+
+$$
+H_A: \beta_2 \neq 0
+$$
+
+## Model 2: AR-1 Working Correlation
 
 ``` r
 Model2_Hypertension_AR1 <- geeglm(
-  Estimated_GFR ~ Months_From_Baseline + Hypertension_Status + Age + Sex + Body_Mass_Index,
-  id     = Patient_ID,
-  waves  = Visit_Number,
+  Estimated_GFR ~ Months_From_Baseline +
+    Hypertension_Status + Age + Sex + Body_Mass_Index,
+  id = Patient_ID,
+  waves = Visit_Number,
   family = gaussian(link = "identity"),
-  data   = chronic_data,
-  corstr = "ar1" )
-
+  data = chronic_data,
+  corstr = "ar1"
+)
 
 summary(Model2_Hypertension_AR1)
 ```
@@ -538,18 +934,22 @@ summary(Model2_Hypertension_AR1)
     alpha     0.99 0.000485
     Number of clusters:   1750  Maximum cluster size: 4 
 
-## Model 2 Exchangeable
+## Model 2: Exchangeable Working Correlation
+
+An additional model with exchangeable working correlation is fitted to
+examine whether the association between hypertension and mean eGFR is
+sensitive to the assumed correlation structure.
 
 ``` r
 Model2_Hypertension_EXCH <- geeglm(
-  Estimated_GFR ~ Months_From_Baseline + Hypertension_Status + Age + Sex + Body_Mass_Index,
-  id     = Patient_ID,
-  waves  = Visit_Number,
+  Estimated_GFR ~ Months_From_Baseline +
+    Hypertension_Status + Age + Sex + Body_Mass_Index,
+  id = Patient_ID,
+  waves = Visit_Number,
   family = gaussian(link = "identity"),
-  data   = chronic_data,
-  corstr = "exchangeable" )
-
-
+  data = chronic_data,
+  corstr = "exchangeable"
+)
 
 summary(Model2_Hypertension_EXCH)
 ```
@@ -583,17 +983,71 @@ summary(Model2_Hypertension_EXCH)
     alpha    0.981 0.000691
     Number of clusters:   1750  Maximum cluster size: 4 
 
-## Model 3: AR-1
+# Secondary Objective 2: Medication Adherence and Mean eGFR
+
+The second secondary objective is to examine the association between
+medication adherence and mean eGFR, adjusting for time, age, sex, and
+BMI.
+
+Medication adherence is included as a categorical predictor with three
+levels:
+
+- Low adherence (reference category)
+- Moderate adherence
+- High adherence
+
+Medication adherence is treated as categorical rather than numeric
+because the differences between adherence categories are not necessarily
+equally spaced.
+
+The marginal mean model is:
+
+$$
+\begin{aligned}
+E(Y_{ij} \mid X_{ij}) ={}&
+\beta_0 +
+\beta_1 \text{Time}_{ij} \\
+&+ \beta_2 \text{ModerateAdherence}_{ij} \\
+&+ \beta_3 \text{HighAdherence}_{ij} \\
+&+ \beta_4 \text{Age}_i \\
+&+ \beta_5 \text{Male}_i \\
+&+ \beta_6 \text{BMI}_i
+\end{aligned}
+$$
+
+Where:
+
+- $\beta_2$ represents the adjusted difference in mean eGFR between
+  patients with moderate and low medication adherence.
+- $\beta_3$ represents the adjusted difference in mean eGFR between
+  patients with high and low medication adherence.
+
+Because medication adherence is represented by two regression
+coefficients, a joint Wald test is needed to assess its overall
+association with mean eGFR.
+
+The corresponding hypotheses are:
+
+$$
+H_0: \beta_2 = \beta_3 = 0
+$$
+
+$$
+H_A: \text{At least one coefficient is nonzero}
+$$
+
+## Model 3: AR-1 Working Correlation
 
 ``` r
 Model3_Med_Adhere_AR1 <- geeglm(
-  Estimated_GFR ~ Months_From_Baseline + Medication_Adherence + Age + Sex + Body_Mass_Index,
-  id     = Patient_ID,
-  waves  = Visit_Number,
+  Estimated_GFR ~ Months_From_Baseline +
+    Medication_Adherence + Age + Sex + Body_Mass_Index,
+  id = Patient_ID,
+  waves = Visit_Number,
   family = gaussian(link = "identity"),
-  data   = chronic_data,
-  corstr = "ar1" )
-
+  data = chronic_data,
+  corstr = "ar1"
+)
 
 summary(Model3_Med_Adhere_AR1)
 ```
@@ -628,18 +1082,22 @@ summary(Model3_Med_Adhere_AR1)
     alpha     0.99 0.000487
     Number of clusters:   1750  Maximum cluster size: 4 
 
-## Model 3: Exchangeable
+## Model 3: Exchangeable Working Correlation
+
+An additional exchangeable GEE is fitted to evaluate the sensitivity of
+the medication adherence coefficient estimates to the choice of working
+correlation structure.
 
 ``` r
 Model3_Med_Adhere_EXCH <- geeglm(
-  Estimated_GFR ~ Months_From_Baseline + Medication_Adherence + Age + Sex + Body_Mass_Index,
-  id     = Patient_ID,
-  waves  = Visit_Number,
+  Estimated_GFR ~ Months_From_Baseline +
+    Medication_Adherence + Age + Sex + Body_Mass_Index,
+  id = Patient_ID,
+  waves = Visit_Number,
   family = gaussian(link = "identity"),
-  data   = chronic_data,
-  corstr = "exchangeable" )
-
-
+  data = chronic_data,
+  corstr = "exchangeable"
+)
 
 summary(Model3_Med_Adhere_EXCH)
 ```

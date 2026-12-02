@@ -27,6 +27,7 @@ chronic_data <- read_csv("Chronic_Disease_EHR_Dataset.csv") %>%
     Sex = factor(Sex, levels = c("Female", "Male")),
     Medication_Adherence = factor(Medication_Adherence, levels = c("Low", "Moderate", "High"))
   ) %>%
+  # Important: since geeglm() assumes observations belonging to the same cluster appear in contiguous rows
   arrange(Patient_ID, Visit_Number)
 ```
 
@@ -163,15 +164,19 @@ table1 <- baseline_data %>%
   modify_spanning_header(
     c(stat_1, stat_2) ~ "**Diabetes status**"
   ) %>%
-  modify_caption(
-    "**Table 1. Baseline characteristics of the study population by diabetes status.**"
-  ) %>%
   bold_labels()
 
 table1 %>%
   # prevents the html blurb from showing up
   as_kable(format = "pipe")
 ```
+
+<div id="tbl-Baseline-Characteristics">
+
+Table 1: Baseline Characteristics of the Study Population by Diabetes
+Status
+
+<div class="cell-output-display">
 
 | **Characteristic** | **Overall** N = 1,750 | **No** N = 1,050 | **Yes** N = 700 |
 |:---|:--:|:--:|:--:|
@@ -189,8 +194,9 @@ table1 %>%
 | Moderate | 776 (44.3%) | 459 (43.7%) | 317 (45.3%) |
 | High | 581 (33.2%) | 343 (32.7%) | 238 (34.0%) |
 
-**Table 1. Baseline characteristics of the study population by diabetes
-status.**
+</div>
+
+</div>
 
 # Exploratory Data Analysis
 
@@ -310,7 +316,7 @@ mean_trajectories %>%
 
 <div id="tbl-Mean-GFR-Time-Diabetes">
 
-Table 1: Observed Mean Estimated GFR at Each Time Point by Diabetes
+Table 2: Observed Mean Estimated GFR at Each Time Point by Diabetes
 Status
 
 <div class="cell-output-display">
@@ -405,7 +411,7 @@ gfr_correlation %>%
 
 <div id="tbl-Correlation-Matrix-GFR">
 
-Table 2: Sample Pearson Correlation Matrix of Estimated GFR Measurements
+Table 3: Sample Pearson Correlation Matrix of Estimated GFR Measurements
 Across the Four Time Points
 
 <div class="cell-output-display">
@@ -434,47 +440,7 @@ Model1_AR1 <- geeglm(
   data   = chronic_data,
   corstr = "ar1"
 )
-
-summary(Model1_AR1)
 ```
-
-    Call:
-    geeglm(formula = Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + 
-        Age + Sex + Body_Mass_Index, family = gaussian(link = "identity"), 
-        data = chronic_data, id = Patient_ID, waves = Visit_Number, 
-        corstr = "ar1")
-
-     Coefficients:
-                                             Estimate   Std.err     Wald Pr(>|W|)
-    (Intercept)                             83.433438  2.747310  922.285   <2e-16
-    Months_From_Baseline                    -0.261554  0.006695 1526.395   <2e-16
-    Diabetes_StatusYes                      -0.967516  0.902521    1.149    0.284
-    Age                                     -0.320624  0.023107  192.526   <2e-16
-    SexMale                                  0.288343  0.874308    0.109    0.742
-    Body_Mass_Index                          0.056679  0.085361    0.441    0.507
-    Months_From_Baseline:Diabetes_StatusYes -0.092435  0.010695   74.698   <2e-16
-                                               
-    (Intercept)                             ***
-    Months_From_Baseline                    ***
-    Diabetes_StatusYes                         
-    Age                                     ***
-    SexMale                                    
-    Body_Mass_Index                            
-    Months_From_Baseline:Diabetes_StatusYes ***
-    ---
-    Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
-
-    Correlation structure = ar1 
-    Estimated Scale Parameters:
-
-                Estimate Std.err
-    (Intercept)    337.5   10.72
-      Link = identity 
-
-    Estimated Correlation Parameters:
-          Estimate  Std.err
-    alpha   0.9905 0.000479
-    Number of clusters:   1750  Maximum cluster size: 4 
 
 ## Model 1 Exchangeable
 
@@ -497,14 +463,22 @@ summary(Model1_GEE_exch)
         corstr = "exchangeable")
 
      Coefficients:
-                                            Estimate  Std.err    Wald Pr(>|W|)    
-    (Intercept)                             83.40437  2.74321  924.40   <2e-16 ***
-    Months_From_Baseline                    -0.26443  0.00644 1684.86   <2e-16 ***
-    Diabetes_StatusYes                      -0.98468  0.90060    1.20     0.27    
-    Age                                     -0.31889  0.02302  191.95   <2e-16 ***
-    SexMale                                  0.37989  0.87185    0.19     0.66    
-    Body_Mass_Index                          0.05265  0.08539    0.38     0.54    
-    Months_From_Baseline:Diabetes_StatusYes -0.09418  0.01029   83.71   <2e-16 ***
+                                             Estimate   Std.err     Wald Pr(>|W|)
+    (Intercept)                             83.404371  2.743209  924.400   <2e-16
+    Months_From_Baseline                    -0.264429  0.006442 1684.861   <2e-16
+    Diabetes_StatusYes                      -0.984681  0.900596    1.195    0.274
+    Age                                     -0.318892  0.023017  191.953   <2e-16
+    SexMale                                  0.379892  0.871854    0.190    0.663
+    Body_Mass_Index                          0.052653  0.085392    0.380    0.537
+    Months_From_Baseline:Diabetes_StatusYes -0.094182  0.010294   83.707   <2e-16
+                                               
+    (Intercept)                             ***
+    Months_From_Baseline                    ***
+    Diabetes_StatusYes                         
+    Age                                     ***
+    SexMale                                    
+    Body_Mass_Index                            
+    Months_From_Baseline:Diabetes_StatusYes ***
     ---
     Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
@@ -512,12 +486,12 @@ summary(Model1_GEE_exch)
     Estimated Scale Parameters:
 
                 Estimate Std.err
-    (Intercept)      337    10.7
+    (Intercept)    337.5   10.72
       Link = identity 
 
     Estimated Correlation Parameters:
-          Estimate Std.err
-    alpha    0.982 0.00068
+          Estimate   Std.err
+    alpha   0.9816 0.0006801
     Number of clusters:   1750  Maximum cluster size: 4 
 
 ## Model 2: AR-1

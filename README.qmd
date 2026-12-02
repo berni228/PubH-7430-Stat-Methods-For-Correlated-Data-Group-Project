@@ -31,6 +31,7 @@ chronic_data <- read_csv("Chronic_Disease_EHR_Dataset.csv") %>%
     Sex = factor(Sex, levels = c("Female", "Male")),
     Medication_Adherence = factor(Medication_Adherence, levels = c("Low", "Moderate", "High"))
   ) %>%
+  # Important: since geeglm() assumes observations belonging to the same cluster appear in contiguous rows
   arrange(Patient_ID, Visit_Number)
 ```
 
@@ -99,6 +100,9 @@ baseline_data <- chronic_data %>%
 ```
 
 ```{r}
+#| label: tbl-Baseline-Characteristics
+#| tbl-cap: "Baseline Characteristics of the Study Population by Diabetes Status"
+
 table1 <- baseline_data %>%
   select(
     Diabetes_Status,
@@ -145,9 +149,6 @@ table1 <- baseline_data %>%
   ) %>%
   modify_spanning_header(
     c(stat_1, stat_2) ~ "**Diabetes status**"
-  ) %>%
-  modify_caption(
-    "**Table 1. Baseline characteristics of the study population by diabetes status.**"
   ) %>%
   bold_labels()
 
@@ -347,8 +348,6 @@ Model1_AR1 <- geeglm(
   data   = chronic_data,
   corstr = "ar1"
 )
-
-summary(Model1_AR1)
 
 
 ```

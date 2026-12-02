@@ -363,6 +363,64 @@ Status. Shaded Regions Represent Pointwise 95% Confidence Intervals.
 
 </div>
 
+# Correlation Structure
+
+## Reshaping data into wide format
+
+``` r
+chronic_wide <- chronic_data %>%
+  select(
+    Patient_ID,
+    Months_From_Baseline,
+    Estimated_GFR
+  ) %>%
+  pivot_wider(
+    names_from = Months_From_Baseline,
+    values_from = Estimated_GFR,
+    names_prefix = "GFR_Month_"
+  )
+```
+
+``` r
+gfr_correlation <- chronic_wide %>%
+  select(
+    GFR_Month_0,
+    GFR_Month_6,
+    GFR_Month_12,
+    GFR_Month_18
+  ) %>%
+  cor(use = "complete.obs")
+
+rownames(gfr_correlation) <- c(
+  "Baseline", "6 Months", "12 Months", "18 Months"
+)
+
+colnames(gfr_correlation) <- c(
+  "Baseline", "6 Months", "12 Months", "18 Months"
+)
+
+gfr_correlation %>%
+  kable(digits = 3)
+```
+
+<div id="tbl-Correlation-Matrix-GFR">
+
+Table 2: Sample Pearson Correlation Matrix of Estimated GFR Measurements
+Across the Four Time Points
+
+<div class="cell-output-display">
+
+|           | Baseline | 6 Months | 12 Months | 18 Months |
+|:----------|---------:|---------:|----------:|----------:|
+| Baseline  |    1.000 |    0.985 |     0.983 |     0.979 |
+| 6 Months  |    0.985 |    1.000 |     0.985 |     0.982 |
+| 12 Months |    0.983 |    0.985 |     1.000 |     0.985 |
+| 18 Months |    0.979 |    0.982 |     0.985 |     1.000 |
+
+</div>
+
+</div>
+
 # Fitting the Model
 
 ## Model 1 AR-1

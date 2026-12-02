@@ -284,8 +284,52 @@ ggplot(
        fill = "Diabetes Status")
 ```
 
+# Correlation Structure
+## Reshaping data into wide format
+```{r}
+
+chronic_wide <- chronic_data %>%
+  select(
+    Patient_ID,
+    Months_From_Baseline,
+    Estimated_GFR
+  ) %>%
+  pivot_wider(
+    names_from = Months_From_Baseline,
+    values_from = Estimated_GFR,
+    names_prefix = "GFR_Month_"
+  )
+```
 
 
+```{r}
+#| label: tbl-Correlation-Matrix-GFR
+#| tbl-cap: "Sample Pearson Correlation Matrix of Estimated GFR Measurements Across the Four Time Points"
+
+gfr_correlation <- chronic_wide %>%
+  select(
+    GFR_Month_0,
+    GFR_Month_6,
+    GFR_Month_12,
+    GFR_Month_18
+  ) %>%
+  cor(use = "complete.obs")
+
+rownames(gfr_correlation) <- c(
+  "Baseline", "6 Months", "12 Months", "18 Months"
+)
+
+colnames(gfr_correlation) <- c(
+  "Baseline", "6 Months", "12 Months", "18 Months"
+)
+
+gfr_correlation %>%
+  kable(digits = 3)
+```
+
+```{r}
+
+```
 
 
 

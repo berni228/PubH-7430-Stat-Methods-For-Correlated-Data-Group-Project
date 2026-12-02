@@ -6,6 +6,8 @@
 [Link to
 Dataset](https://www.kaggle.com/datasets/zara2099/chronic-disease-ehr-dataset?resource=download)
 
+# Data Preparation and Validating
+
 ``` r
 library(readr)
 library(tidyverse)
@@ -14,77 +16,704 @@ library(ggplot2)
 library(broom)
 library(gt)
 library(geepack)
+library(gtsummary)
 
 chronic_data <- read_csv("Chronic_Disease_EHR_Dataset.csv") %>%
-#  mutate(Months_From_Baseline = as.factor(Months_From_Baseline)) %>%
-  mutate(Patient_ID = as.factor(Patient_ID))
-
-
-chronic_data <- chronic_data %>%
-  mutate(Medication_Adherence = fct_relevel(Medication_Adherence, "Low", "Moderate", "High"))
-
-  
-
-glimpse(chronic_data)
+  # Re-leveling variables/covaritates of interest
+  mutate(
+    Patient_ID = as.factor(Patient_ID),
+    Diabetes_Status = factor(Diabetes_Status, levels = c("No", "Yes")),
+    Hypertension_Status = factor(Hypertension_Status, levels = c("No", "Yes")),
+    Sex = factor(Sex, levels = c("Female", "Male")),
+    Medication_Adherence = factor(Medication_Adherence, levels = c("Low", "Moderate", "High"))
+  ) %>%
+  arrange(Patient_ID, Visit_Number)
 ```
 
-    Rows: 7,000
-    Columns: 37
-    $ Patient_ID                      <fct> PID_00001, PID_00001, PID_00001, PID_0…
-    $ Visit_Number                    <dbl> 1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 3, 4, 1,…
-    $ Months_From_Baseline            <dbl> 0, 6, 12, 18, 0, 6, 12, 18, 0, 6, 12, …
-    $ Age                             <dbl> 76, 76, 76, 76, 51, 51, 51, 51, 72, 72…
-    $ Sex                             <chr> "Male", "Male", "Male", "Male", "Femal…
-    $ Body_Mass_Index                 <dbl> 30.33, 30.33, 30.33, 30.33, 31.00, 31.…
-    $ Primary_Diagnosis               <chr> "Diabetic_Nephropathy", "Diabetic_Neph…
-    $ Diabetes_Status                 <chr> "No", "No", "No", "No", "No", "No", "N…
-    $ Hypertension_Status             <chr> "No", "No", "No", "No", "No", "No", "N…
-    $ Cardiovascular_History          <chr> "No", "No", "No", "No", "No", "No", "N…
-    $ Smoking_Status                  <chr> "Never", "Never", "Never", "Never", "F…
-    $ Alcohol_Use                     <chr> "None", "None", "None", "None", "Occas…
-    $ Physical_Activity_Level         <chr> "Moderate", "Moderate", "Moderate", "M…
-    $ Medication_Adherence            <fct> Low, Low, Low, Low, Moderate, Moderate…
-    $ Estimated_GFR                   <dbl> 45.67, 41.93, 43.44, 38.42, 61.79, 63.…
-    $ Creatinine_mg_dL                <dbl> 1.93, 1.91, 1.86, 1.54, 1.35, 1.33, 1.…
-    $ Blood_Urea_Nitrogen_mg_dL       <dbl> 28.37, 20.91, 26.91, 27.81, 18.22, 21.…
-    $ Urine_Albumin_Creatinine_Ratio  <dbl> 7.14, 39.94, 62.37, 36.90, 27.87, 127.…
-    $ Systolic_BP_mmHg                <dbl> 135.05, 96.60, 137.32, 121.51, 113.31,…
-    $ Diastolic_BP_mmHg               <dbl> 75.74, 66.05, 76.14, 78.83, 70.60, 72.…
-    $ HbA1c_Percent                   <dbl> 5.51, 5.71, 5.26, 4.51, 6.20, 5.65, 6.…
-    $ Fasting_Glucose_mg_dL           <dbl> 77.33, 108.34, 76.89, 94.92, 112.07, 9…
-    $ Hemoglobin_g_dL                 <dbl> 14.87, 13.07, 14.32, 13.22, 12.73, 11.…
-    $ Serum_Potassium_mmol_L          <dbl> 4.24, 4.23, 4.19, 4.86, 4.22, 4.28, 4.…
-    $ Serum_Sodium_mmol_L             <dbl> 140.07, 138.10, 137.77, 137.45, 142.71…
-    $ Total_Cholesterol_mg_dL         <dbl> 198.18, 133.73, 224.11, 156.51, 135.50…
-    $ LDL_Cholesterol_mg_dL           <dbl> 131.31, 87.84, 82.85, 93.95, 117.46, 8…
-    $ HDL_Cholesterol_mg_dL           <dbl> 44.77, 42.93, 57.18, 58.07, 69.72, 65.…
-    $ Triglycerides_mg_dL             <dbl> 150.33, 211.20, 168.61, 170.41, 262.04…
-    $ C_Reactive_Protein_mg_L         <dbl> 3.28, 3.70, 1.96, 2.45, 1.14, 2.48, 5.…
-    $ Clinic_Visit_Count_Last_Year    <dbl> 10, 9, 3, 11, 7, 7, 9, 11, 7, 2, 10, 5…
-    $ Hospitalization_Count_Last_Year <dbl> 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0,…
-    $ Medication_Count                <dbl> 5, 5, 2, 7, 3, 2, 5, 6, 7, 8, 7, 3, 6,…
-    $ Dietary_Sodium_Intake_mg        <dbl> 3082.03, 1504.02, 2600.73, 2983.62, 17…
-    $ Sleep_Duration_Hours            <dbl> 5.98, 6.06, 5.94, 6.46, 6.06, 5.45, 5.…
-    $ Followup_Gap_Days               <dbl> 67, 122, 86, 188, 97, 149, 113, 120, 1…
-    $ target_disease_progression      <chr> "Slow_Progression", "Slow_Progression"…
+# Cluster Characteristics
 
 ``` r
 chronic_data %>%
   group_by(Patient_ID) %>%
-  summarize(n_obs = n(), .groups = "drop") %>%
   summarize(
-    n_clusters = n(),                     # number of unique participants
-    avg_obs_per_cluster = mean(n_obs)
+    n_obs = n(),
+    .groups = "drop"
   ) %>%
-  kable() # outputs into nice table :D
+  summarize(
+    n_clusters = n(),
+    total_observations = sum(n_obs),
+    avg_obs_per_cluster = mean(n_obs),
+    min_obs_per_cluster = min(n_obs),
+    max_obs_per_cluster = max(n_obs)
+  ) %>%
+  kable()
 ```
 
-| n_clusters | avg_obs_per_cluster |
-|-----------:|--------------------:|
-|       1750 |                   4 |
+| n_clusters | total_observations | avg_obs_per_cluster | min_obs_per_cluster | max_obs_per_cluster |
+|---:|---:|---:|---:|---:|
+| 1750 | 7000 | 4 | 4 | 4 |
 
 There are 1750 participants in this data set. With 4 observations on
 average per participant.
+
+# Missing Data Assessment
+
+``` r
+analysis_variables <- c(
+  "Patient_ID",
+  "Visit_Number",
+  "Months_From_Baseline",
+  "Estimated_GFR",
+  "Diabetes_Status",
+  "Hypertension_Status",
+  "Medication_Adherence",
+  "Age",
+  "Sex",
+  "Body_Mass_Index"
+)
+
+missing_data <- chronic_data %>%
+  select(all_of(analysis_variables)) %>%
+  summarize(
+    across(
+      everything(),
+      ~ sum(is.na(.x))
+    )
+  ) %>%
+  pivot_longer(
+    cols = everything(),
+    names_to = "Variable",
+    values_to = "Missing"
+  ) %>%
+  mutate(
+    Percent_Missing = round(
+      Missing / nrow(chronic_data) * 100, 2
+    )
+  )
+
+missing_data %>%
+  kable()
+```
+
+| Variable             | Missing | Percent_Missing |
+|:---------------------|--------:|----------------:|
+| Patient_ID           |       0 |               0 |
+| Visit_Number         |       0 |               0 |
+| Months_From_Baseline |       0 |               0 |
+| Estimated_GFR        |       0 |               0 |
+| Diabetes_Status      |       0 |               0 |
+| Hypertension_Status  |       0 |               0 |
+| Medication_Adherence |       0 |               0 |
+| Age                  |       0 |               0 |
+| Sex                  |       0 |               0 |
+| Body_Mass_Index      |       0 |               0 |
+
+# Baseline Characteristics (Table 1)
+
+``` r
+baseline_data <- chronic_data %>%
+  filter(Months_From_Baseline == 0)
+```
+
+``` r
+table1 <- baseline_data %>%
+  select(
+    Diabetes_Status,
+    Age,
+    Sex,
+    Body_Mass_Index,
+    Estimated_GFR,
+    Hypertension_Status,
+    Medication_Adherence
+  ) %>%
+  tbl_summary(
+    by = Diabetes_Status,
+
+    statistic = list(
+      all_continuous() ~ "{mean} ({sd})",
+      all_categorical() ~ "{n} ({p}%)"
+    ),
+
+    type = list(
+      Sex ~ "categorical",
+      Hypertension_Status ~ "categorical",
+      Medication_Adherence ~ "categorical"
+    ),
+
+    digits = list(
+      all_continuous() ~ 2,
+      all_categorical() ~ c(0, 1)
+    ),
+
+    label = list(
+      Age ~ "Age (years)",
+      Sex ~ "Sex",
+      Body_Mass_Index ~ "Body mass index",
+      Estimated_GFR ~ "Baseline eGFR",
+      Hypertension_Status ~ "Hypertension status",
+      Medication_Adherence ~ "Medication adherence"
+    ),
+
+    missing = "no"
+  ) %>%
+  add_overall(last = FALSE) %>%
+  modify_header(
+    label = "**Characteristic**"
+  ) %>%
+  modify_spanning_header(
+    c(stat_1, stat_2) ~ "**Diabetes status**"
+  ) %>%
+  modify_caption(
+    "**Table 1. Baseline characteristics of the study population by diabetes status.**"
+  ) %>%
+  bold_labels()
+
+table1
+```
+
+<div id="zbfxyehnsd" style="padding-left:0px;padding-right:0px;padding-top:10px;padding-bottom:10px;overflow-x:auto;overflow-y:auto;width:auto;height:auto;">
+<style>#zbfxyehnsd table {
+  font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+&#10;#zbfxyehnsd thead, #zbfxyehnsd tbody, #zbfxyehnsd tfoot, #zbfxyehnsd tr, #zbfxyehnsd td, #zbfxyehnsd th {
+  border-style: none;
+}
+&#10;#zbfxyehnsd p {
+  margin: 0;
+  padding: 0;
+}
+&#10;#zbfxyehnsd .gt_table {
+  display: table;
+  border-collapse: collapse;
+  line-height: normal;
+  margin-left: auto;
+  margin-right: auto;
+  color: #333333;
+  font-size: 16px;
+  font-weight: normal;
+  font-style: normal;
+  background-color: #FFFFFF;
+  width: auto;
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #A8A8A8;
+  border-right-style: none;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #A8A8A8;
+  border-left-style: none;
+  border-left-width: 2px;
+  border-left-color: #D3D3D3;
+}
+&#10;#zbfxyehnsd .gt_caption {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+&#10;#zbfxyehnsd .gt_title {
+  color: #333333;
+  font-size: 125%;
+  font-weight: initial;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-bottom-color: #FFFFFF;
+  border-bottom-width: 0;
+}
+&#10;#zbfxyehnsd .gt_subtitle {
+  color: #333333;
+  font-size: 85%;
+  font-weight: initial;
+  padding-top: 3px;
+  padding-bottom: 5px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-top-color: #FFFFFF;
+  border-top-width: 0;
+}
+&#10;#zbfxyehnsd .gt_heading {
+  background-color: #FFFFFF;
+  text-align: center;
+  border-bottom-color: #FFFFFF;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+}
+&#10;#zbfxyehnsd .gt_bottom_border {
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+}
+&#10;#zbfxyehnsd .gt_col_headings {
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+}
+&#10;#zbfxyehnsd .gt_col_heading {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: normal;
+  text-transform: inherit;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+  vertical-align: bottom;
+  padding-top: 5px;
+  padding-bottom: 6px;
+  padding-left: 5px;
+  padding-right: 5px;
+  overflow-x: hidden;
+}
+&#10;#zbfxyehnsd .gt_column_spanner_outer {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: normal;
+  text-transform: inherit;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+&#10;#zbfxyehnsd .gt_column_spanner_outer:first-child {
+  padding-left: 0;
+}
+&#10;#zbfxyehnsd .gt_column_spanner_outer:last-child {
+  padding-right: 0;
+}
+&#10;#zbfxyehnsd .gt_column_spanner {
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  vertical-align: bottom;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  overflow-x: hidden;
+  display: inline-block;
+  width: 100%;
+}
+&#10;#zbfxyehnsd .gt_spanner_row {
+  border-bottom-style: hidden;
+}
+&#10;#zbfxyehnsd .gt_group_heading {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  text-transform: inherit;
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+  vertical-align: middle;
+  text-align: left;
+}
+&#10;#zbfxyehnsd .gt_empty_group_heading {
+  padding: 0.5px;
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  vertical-align: middle;
+}
+&#10;#zbfxyehnsd .gt_from_md > :first-child {
+  margin-top: 0;
+}
+&#10;#zbfxyehnsd .gt_from_md > :last-child {
+  margin-bottom: 0;
+}
+&#10;#zbfxyehnsd .gt_row {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  margin: 10px;
+  border-top-style: solid;
+  border-top-width: 1px;
+  border-top-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 1px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 1px;
+  border-right-color: #D3D3D3;
+  vertical-align: middle;
+  overflow-x: hidden;
+}
+&#10;#zbfxyehnsd .gt_stub {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  text-transform: inherit;
+  border-right-style: solid;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+&#10;#zbfxyehnsd .gt_stub_row_group {
+  color: #333333;
+  background-color: #FFFFFF;
+  font-size: 100%;
+  font-weight: initial;
+  text-transform: inherit;
+  border-right-style: solid;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+  padding-left: 5px;
+  padding-right: 5px;
+  vertical-align: top;
+}
+&#10;#zbfxyehnsd .gt_row_group_first td {
+  border-top-width: 2px;
+}
+&#10;#zbfxyehnsd .gt_row_group_first th {
+  border-top-width: 2px;
+}
+&#10;#zbfxyehnsd .gt_summary_row {
+  color: #333333;
+  background-color: #FFFFFF;
+  text-transform: inherit;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+&#10;#zbfxyehnsd .gt_first_summary_row {
+  border-top-style: solid;
+  border-top-color: #D3D3D3;
+}
+&#10;#zbfxyehnsd .gt_first_summary_row.thick {
+  border-top-width: 2px;
+}
+&#10;#zbfxyehnsd .gt_last_summary_row {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+}
+&#10;#zbfxyehnsd .gt_grand_summary_row {
+  color: #333333;
+  background-color: #FFFFFF;
+  text-transform: inherit;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+&#10;#zbfxyehnsd .gt_first_grand_summary_row {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-top-style: double;
+  border-top-width: 6px;
+  border-top-color: #D3D3D3;
+}
+&#10;#zbfxyehnsd .gt_last_grand_summary_row_top {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 5px;
+  padding-right: 5px;
+  border-bottom-style: double;
+  border-bottom-width: 6px;
+  border-bottom-color: #D3D3D3;
+}
+&#10;#zbfxyehnsd .gt_striped {
+  background-color: rgba(128, 128, 128, 0.05);
+}
+&#10;#zbfxyehnsd .gt_table_body {
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-color: #D3D3D3;
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+}
+&#10;#zbfxyehnsd .gt_footnotes {
+  color: #333333;
+  background-color: #FFFFFF;
+  border-bottom-style: none;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 2px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+}
+&#10;#zbfxyehnsd .gt_footnote {
+  margin: 0px;
+  font-size: 90%;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+&#10;#zbfxyehnsd .gt_sourcenotes {
+  color: #333333;
+  background-color: #FFFFFF;
+  border-bottom-style: none;
+  border-bottom-width: 2px;
+  border-bottom-color: #D3D3D3;
+  border-left-style: none;
+  border-left-width: 2px;
+  border-left-color: #D3D3D3;
+  border-right-style: none;
+  border-right-width: 2px;
+  border-right-color: #D3D3D3;
+}
+&#10;#zbfxyehnsd .gt_sourcenote {
+  font-size: 90%;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+&#10;#zbfxyehnsd .gt_left {
+  text-align: left;
+}
+&#10;#zbfxyehnsd .gt_center {
+  text-align: center;
+}
+&#10;#zbfxyehnsd .gt_right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+&#10;#zbfxyehnsd .gt_font_normal {
+  font-weight: normal;
+}
+&#10;#zbfxyehnsd .gt_font_bold {
+  font-weight: bold;
+}
+&#10;#zbfxyehnsd .gt_font_italic {
+  font-style: italic;
+}
+&#10;#zbfxyehnsd .gt_super {
+  font-size: 65%;
+}
+&#10;#zbfxyehnsd .gt_footnote_marks {
+  font-size: 75%;
+  vertical-align: 0.4em;
+  position: initial;
+}
+&#10;#zbfxyehnsd .gt_asterisk {
+  font-size: 100%;
+  vertical-align: 0;
+}
+&#10;#zbfxyehnsd .gt_indent_1 {
+  text-indent: 5px;
+}
+&#10;#zbfxyehnsd .gt_indent_2 {
+  text-indent: 10px;
+}
+&#10;#zbfxyehnsd .gt_indent_3 {
+  text-indent: 15px;
+}
+&#10;#zbfxyehnsd .gt_indent_4 {
+  text-indent: 20px;
+}
+&#10;#zbfxyehnsd .gt_indent_5 {
+  text-indent: 25px;
+}
+&#10;#zbfxyehnsd .katex-display {
+  display: inline-flex !important;
+  margin-bottom: 0.75em !important;
+}
+&#10;#zbfxyehnsd div.Reactable > div.rt-table > div.rt-thead > div.rt-tr.rt-tr-group-header > div.rt-th-group:after {
+  height: 0px !important;
+}
+</style>
+
+<table class="gt_table" data-quarto-postprocess="true"
+data-quarto-disable-processing="false" data-quarto-bootstrap="false">
+<caption><strong>Table 1. Baseline characteristics of the study
+population by diabetes status.</strong></caption>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="gt_col_headings gt_spanner_row">
+<th rowspan="2" id="label"
+class="gt_col_heading gt_columns_bottom_border gt_left"
+data-quarto-table-cell-role="th"
+scope="col"><strong>Characteristic</strong></th>
+<th rowspan="2" id="stat_0"
+class="gt_col_heading gt_columns_bottom_border gt_center"
+data-quarto-table-cell-role="th"
+scope="col"><strong>Overall</strong><br />
+N = 1,750<span class="gt_footnote_marks"
+style="white-space:nowrap;font-style:italic;font-weight:normal;line-height:0;"><sup>1</sup></span></th>
+<th colspan="2" id="level 1; stat_1"
+class="gt_center gt_columns_top_border gt_column_spanner_outer"
+data-quarto-table-cell-role="th" scope="colgroup"><div
+class="gt_column_spanner">
+<strong>Diabetes status</strong>
+</div></th>
+</tr>
+<tr class="gt_col_headings">
+<th id="stat_1"
+class="gt_col_heading gt_columns_bottom_border gt_center"
+data-quarto-table-cell-role="th" scope="col"><strong>No</strong><br />
+N = 1,050<span class="gt_footnote_marks"
+style="white-space:nowrap;font-style:italic;font-weight:normal;line-height:0;"><sup>1</sup></span></th>
+<th id="stat_2"
+class="gt_col_heading gt_columns_bottom_border gt_center"
+data-quarto-table-cell-role="th" scope="col"><strong>Yes</strong><br />
+N = 700<span class="gt_footnote_marks"
+style="white-space:nowrap;font-style:italic;font-weight:normal;line-height:0;"><sup>1</sup></span></th>
+</tr>
+</thead>
+<tbody class="gt_table_body">
+<tr>
+<td class="gt_row gt_left" headers="label" style="font-weight: bold">Age
+(years)</td>
+<td class="gt_row gt_center" headers="stat_0">56.55 (18.86)</td>
+<td class="gt_row gt_center" headers="stat_1">56.83 (18.73)</td>
+<td class="gt_row gt_center" headers="stat_2">56.13 (19.05)</td>
+</tr>
+<tr>
+<td class="gt_row gt_left" headers="label"
+style="font-weight: bold">Sex</td>
+<td class="gt_row gt_center" headers="stat_0"><br />
+</td>
+<td class="gt_row gt_center" headers="stat_1"><br />
+</td>
+<td class="gt_row gt_center" headers="stat_2"><br />
+</td>
+</tr>
+<tr>
+<td class="gt_row gt_left" headers="label">    Female</td>
+<td class="gt_row gt_center" headers="stat_0">848 (48.5%)</td>
+<td class="gt_row gt_center" headers="stat_1">500 (47.6%)</td>
+<td class="gt_row gt_center" headers="stat_2">348 (49.7%)</td>
+</tr>
+<tr>
+<td class="gt_row gt_left" headers="label">    Male</td>
+<td class="gt_row gt_center" headers="stat_0">902 (51.5%)</td>
+<td class="gt_row gt_center" headers="stat_1">550 (52.4%)</td>
+<td class="gt_row gt_center" headers="stat_2">352 (50.3%)</td>
+</tr>
+<tr>
+<td class="gt_row gt_left" headers="label"
+style="font-weight: bold">Body mass index</td>
+<td class="gt_row gt_center" headers="stat_0">27.31 (4.95)</td>
+<td class="gt_row gt_center" headers="stat_1">27.38 (4.99)</td>
+<td class="gt_row gt_center" headers="stat_2">27.22 (4.90)</td>
+</tr>
+<tr>
+<td class="gt_row gt_left" headers="label"
+style="font-weight: bold">Baseline eGFR</td>
+<td class="gt_row gt_center" headers="stat_0">66.61 (19.21)</td>
+<td class="gt_row gt_center" headers="stat_1">66.92 (18.77)</td>
+<td class="gt_row gt_center" headers="stat_2">66.16 (19.86)</td>
+</tr>
+<tr>
+<td class="gt_row gt_left" headers="label"
+style="font-weight: bold">Hypertension status</td>
+<td class="gt_row gt_center" headers="stat_0"><br />
+</td>
+<td class="gt_row gt_center" headers="stat_1"><br />
+</td>
+<td class="gt_row gt_center" headers="stat_2"><br />
+</td>
+</tr>
+<tr>
+<td class="gt_row gt_left" headers="label">    No</td>
+<td class="gt_row gt_center" headers="stat_0">757 (43.3%)</td>
+<td class="gt_row gt_center" headers="stat_1">450 (42.9%)</td>
+<td class="gt_row gt_center" headers="stat_2">307 (43.9%)</td>
+</tr>
+<tr>
+<td class="gt_row gt_left" headers="label">    Yes</td>
+<td class="gt_row gt_center" headers="stat_0">993 (56.7%)</td>
+<td class="gt_row gt_center" headers="stat_1">600 (57.1%)</td>
+<td class="gt_row gt_center" headers="stat_2">393 (56.1%)</td>
+</tr>
+<tr>
+<td class="gt_row gt_left" headers="label"
+style="font-weight: bold">Medication adherence</td>
+<td class="gt_row gt_center" headers="stat_0"><br />
+</td>
+<td class="gt_row gt_center" headers="stat_1"><br />
+</td>
+<td class="gt_row gt_center" headers="stat_2"><br />
+</td>
+</tr>
+<tr>
+<td class="gt_row gt_left" headers="label">    Low</td>
+<td class="gt_row gt_center" headers="stat_0">393 (22.5%)</td>
+<td class="gt_row gt_center" headers="stat_1">248 (23.6%)</td>
+<td class="gt_row gt_center" headers="stat_2">145 (20.7%)</td>
+</tr>
+<tr>
+<td class="gt_row gt_left" headers="label">    Moderate</td>
+<td class="gt_row gt_center" headers="stat_0">776 (44.3%)</td>
+<td class="gt_row gt_center" headers="stat_1">459 (43.7%)</td>
+<td class="gt_row gt_center" headers="stat_2">317 (45.3%)</td>
+</tr>
+<tr>
+<td class="gt_row gt_left" headers="label">    High</td>
+<td class="gt_row gt_center" headers="stat_0">581 (33.2%)</td>
+<td class="gt_row gt_center" headers="stat_1">343 (32.7%)</td>
+<td class="gt_row gt_center" headers="stat_2">238 (34.0%)</td>
+</tr>
+</tbody><tfoot>
+<tr class="gt_footnotes">
+<td colspan="4" class="gt_footnote"><span class="gt_footnote_marks"
+style="white-space:nowrap;font-style:italic;font-weight:normal;line-height:0;"><sup>1</sup></span>
+Mean (SD); n (%)</td>
+</tr>
+</tfoot>
+&#10;</table>
+
+</div>
 
 # Exploratory Data Analysis
 

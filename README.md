@@ -829,7 +829,23 @@ for the Primary Gaussian GEE With AR-1 Working Correlation
 
 </div>
 
-\[blah blah blah written results goes here\]
+In subjects without diabetes, each month from baseline was significantly
+associated with a 0.262 mL/min/1.73m² decrease in eGFR (95% CI:
+\[-0.275, -0.248\], p \< 0.001). Subjects with diabetes had 0.968
+mL/min/1.73m² lower eGFR than those without diabetes, controlling for
+age, sex, and BMI. We do not have evidence that this difference is
+statistically significant (95% CI: \[-2.736, 0.801\], p = 0.284).
+Subjects with diabetes are significantly associated with a 0.092
+mL/min/1.73m² larger decrease in eGFR per month after baseline than
+non-diabetic subjects (95% CI: \[-0.113, -0.071\], p \< 0.001).
+
+Clinically, the reported model differences are extremely subtle as the
+range of eGFR values in the dataset is between 8.0 and 126.4
+mL/min/1.73m², and someone with adequately functioning kidneys generally
+has an eGFR of 90 mL/min/1.73m² or higher (National Kidney Foundation,
+https://www.kidney.org/kidney-topics/estimated-glomerular-filtration-rate-egfr).
+We would not say, among subjects in this dataset, that diabetes is an
+adequate clinical determinant for eGFR over time.
 
 ### Sensitivity Analysis: Exchangeable Working Correlation
 
@@ -879,6 +895,8 @@ summary(Model1_GEE_exch)
           Estimate Std.err
     alpha    0.982 0.00068
     Number of clusters:   1750  Maximum cluster size: 4 
+
+\[ write sensitivity analysis results here\]
 
 # Secondary Objective 1: Hypertension and Mean eGFR
 
@@ -1006,8 +1024,6 @@ Mean eGFR declined over time among patients with and without
 hypertension. However, patients with hypertension consistently had lower
 observed mean eGFR throughout the study period.
 
-# Secondary Objective: Hypertension Status
-
 ## Model 2: AR-1 Working Correlation
 
 ``` r
@@ -1053,6 +1069,37 @@ summary(Model2_Hypertension_AR1)
     Number of clusters:   1750  Maximum cluster size: 4 
 
 ## Hypertension Model Results
+
+``` r
+L <- diag(length(coef(Model2_Hypertension_AR1)))
+
+rownames(L) <- names(coef(Model2_Hypertension_AR1))
+
+Model2_results <- esticon(Model2_Hypertension_AR1, L, conf.int = TRUE, level = 0.95)
+
+Model2_results %>%
+  kable(digits = 3)
+```
+
+<div id="tbl-Model2-AR1-Results">
+
+Table 8: Regression Coefficient Estimates and 95% Confidence Intervals
+for the Hypertension Gaussian GEE With AR-1 Working Correlation
+
+<div class="cell-output-display">
+
+|  | estimate | std.error | statistic | p.value | beta0 | df | lwr | upr |
+|:---|---:|---:|---:|---:|---:|---:|---:|---:|
+| (Intercept) | 84.120 | 2.736 | 945.209 | 0.000 | 0 | 1 | 78.758 | 89.483 |
+| Hypertension_StatusYes | -2.743 | 0.880 | 9.718 | 0.002 | 0 | 1 | -4.468 | -1.018 |
+| Months_From_Baseline | -0.299 | 0.005 | 3133.941 | 0.000 | 0 | 1 | -0.309 | -0.288 |
+| Body_Mass_Index | 0.070 | 0.086 | 0.661 | 0.416 | 0 | 1 | -0.098 | 0.237 |
+| SexMale | 0.310 | 0.873 | 0.126 | 0.723 | 0 | 1 | -1.401 | 2.021 |
+| Age | -0.318 | 0.023 | 191.194 | 0.000 | 0 | 1 | -0.364 | -0.273 |
+
+</div>
+
+</div>
 
 Mean eGFR at baseline among patients with hypertension was 65.65 (SD =
 19.24), compared with 67.88 (SD = 19.11) among patients without
@@ -1181,7 +1228,7 @@ baseline_data %>%
 
 <div id="tbl-GFR-Medication-Adherence">
 
-Table 8: Observed Mean eGFR by Medication Adherence Category
+Table 9: Observed Mean eGFR by Medication Adherence Category
 
 <div class="cell-output-display">
 
@@ -1331,9 +1378,41 @@ summary(Model3_Med_Adhere_AR1)
 
 ## Medication Adherence Model Results
 
+``` r
+L <- diag(length(coef(Model3_Med_Adhere_AR1)))
+
+rownames(L) <- names(coef(Model3_Med_Adhere_AR1))
+
+Model2_results <- esticon(Model3_Med_Adhere_AR1, L, conf.int = TRUE, level = 0.95)
+
+Model2_results %>%
+  kable(digits = 3)
+```
+
+<div id="tbl-Model3-AR1-Results">
+
+Table 10: Regression Coefficient Estimates and 95% Confidence Intervals
+for the Medication Adherence Gaussian GEE With AR-1 Working Correlation
+
+<div class="cell-output-display">
+
+|  | estimate | std.error | statistic | p.value | beta0 | df | lwr | upr |
+|:---|---:|---:|---:|---:|---:|---:|---:|---:|
+| (Intercept) | 82.028 | 2.734 | 899.953 | 0.000 | 0 | 1 | 76.669 | 87.387 |
+| Medication_AdherenceModerate | 0.409 | 1.129 | 0.131 | 0.717 | 0 | 1 | -1.805 | 2.622 |
+| Medication_AdherenceHigh | 2.221 | 1.191 | 3.477 | 0.062 | 0 | 1 | -0.113 | 4.555 |
+| Months_From_Baseline | -0.299 | 0.005 | 3133.941 | 0.000 | 0 | 1 | -0.309 | -0.288 |
+| Body_Mass_Index | 0.058 | 0.085 | 0.471 | 0.492 | 0 | 1 | -0.108 | 0.225 |
+| SexMale | 0.306 | 0.874 | 0.123 | 0.726 | 0 | 1 | -1.407 | 2.020 |
+| Age | -0.320 | 0.023 | 189.451 | 0.000 | 0 | 1 | -0.365 | -0.274 |
+
+</div>
+
+</div>
+
 \[blah blah blah written results goes here\]
 
-#### Sensitivity Analysis: Exchangeable Working Correlation
+### Sensitivity Analysis: Exchangeable Working Correlation
 
 An additional exchangeable GEE is fitted to evaluate the sensitivity of
 the medication adherence coefficient estimates to the choice of working
@@ -1381,3 +1460,5 @@ summary(Model3_Med_Adhere_EXCH)
           Estimate  Std.err
     alpha    0.981 0.000693
     Number of clusters:   1750  Maximum cluster size: 4 
+
+\[ write sensitivity analysis results here\]

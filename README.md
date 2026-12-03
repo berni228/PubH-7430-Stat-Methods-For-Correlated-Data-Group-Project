@@ -732,22 +732,11 @@ their baseline values, as specified in the statistical analysis plan.
 The interaction coefficient, $\beta_3$, is the primary coefficient of
 interest.
 
-The corresponding hypotheses are:
-
-$$
-H_0: \beta_3 = 0
-$$
-
-$$
-H_A: \beta_3 \neq 0
-$$
-
 ### Model 1: AR-1 Working Correlation
 
 ``` r
 Model1_AR1 <- geeglm(
-  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status +
-    Age + Sex + Body_Mass_Index,
+  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + Body_Mass_Index + Sex + Age,
 
   # Patient-level clusters
   id = Patient_ID,
@@ -765,7 +754,7 @@ summary(Model1_AR1)
 
     Call:
     geeglm(formula = Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + 
-        Age + Sex + Body_Mass_Index, family = gaussian(link = "identity"), 
+        Body_Mass_Index + Sex + Age, family = gaussian(link = "identity"), 
         data = chronic_data, id = Patient_ID, waves = Visit_Number, 
         corstr = "ar1")
 
@@ -774,17 +763,17 @@ summary(Model1_AR1)
     (Intercept)                             83.433438  2.747310  922.285   <2e-16
     Months_From_Baseline                    -0.261554  0.006695 1526.395   <2e-16
     Diabetes_StatusYes                      -0.967516  0.902521    1.149    0.284
-    Age                                     -0.320624  0.023107  192.526   <2e-16
-    SexMale                                  0.288343  0.874308    0.109    0.742
     Body_Mass_Index                          0.056679  0.085361    0.441    0.507
+    SexMale                                  0.288343  0.874308    0.109    0.742
+    Age                                     -0.320624  0.023107  192.526   <2e-16
     Months_From_Baseline:Diabetes_StatusYes -0.092435  0.010695   74.698   <2e-16
                                                
     (Intercept)                             ***
     Months_From_Baseline                    ***
     Diabetes_StatusYes                         
-    Age                                     ***
-    SexMale                                    
     Body_Mass_Index                            
+    SexMale                                    
+    Age                                     ***
     Months_From_Baseline:Diabetes_StatusYes ***
     ---
     Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
@@ -809,8 +798,7 @@ correlation structure.
 
 ``` r
 Model1_GEE_exch <- geeglm(
-  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status +
-    Age + Sex + Body_Mass_Index,
+  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + Body_Mass_Index + Sex + Age,
   id = Patient_ID,
   waves = Visit_Number,
   family = gaussian(link = "identity"),
@@ -823,7 +811,7 @@ summary(Model1_GEE_exch)
 
     Call:
     geeglm(formula = Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + 
-        Age + Sex + Body_Mass_Index, family = gaussian(link = "identity"), 
+        Body_Mass_Index + Sex + Age, family = gaussian(link = "identity"), 
         data = chronic_data, id = Patient_ID, waves = Visit_Number, 
         corstr = "exchangeable")
 
@@ -832,9 +820,9 @@ summary(Model1_GEE_exch)
     (Intercept)                             83.40437  2.74321  924.40   <2e-16 ***
     Months_From_Baseline                    -0.26443  0.00644 1684.86   <2e-16 ***
     Diabetes_StatusYes                      -0.98468  0.90060    1.20     0.27    
-    Age                                     -0.31889  0.02302  191.95   <2e-16 ***
-    SexMale                                  0.37989  0.87185    0.19     0.66    
     Body_Mass_Index                          0.05265  0.08539    0.38     0.54    
+    SexMale                                  0.37989  0.87185    0.19     0.66    
+    Age                                     -0.31889  0.02302  191.95   <2e-16 ***
     Months_From_Baseline:Diabetes_StatusYes -0.09418  0.01029   83.71   <2e-16 ***
     ---
     Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
@@ -867,34 +855,23 @@ $$
 \begin{aligned}
 E(Y_{ij} \mid X_{ij}) ={}&
 \beta_0 +
-\beta_1 \text{Time}_{ij} \\
-&+ \beta_2 \text{Hypertension}_{ij} \\
+\beta_1 \text{Hypertension}_{ij} \\
+&+ \beta_2 \text{Time}_{ij} \\
 &+ \beta_3 \text{Age}_i \\
 &+ \beta_4 \text{Male}_i \\
 &+ \beta_5 \text{BMI}_i
 \end{aligned}
 $$
 
-The primary coefficient of interest is $\beta_2$, which represents the
+The primary coefficient of interest is $\beta_1$, which represents the
 adjusted difference in mean eGFR between patients with and without
 hypertension.
-
-The corresponding hypotheses are:
-
-$$
-H_0: \beta_2 = 0
-$$
-
-$$
-H_A: \beta_2 \neq 0
-$$
 
 ## Model 2: AR-1 Working Correlation
 
 ``` r
 Model2_Hypertension_AR1 <- geeglm(
-  Estimated_GFR ~ Months_From_Baseline +
-    Hypertension_Status + Age + Sex + Body_Mass_Index,
+  Estimated_GFR ~ Hypertension_Status + Months_From_Baseline + Body_Mass_Index + Sex + Age,
   id = Patient_ID,
   waves = Visit_Number,
   family = gaussian(link = "identity"),
@@ -906,19 +883,19 @@ summary(Model2_Hypertension_AR1)
 ```
 
     Call:
-    geeglm(formula = Estimated_GFR ~ Months_From_Baseline + Hypertension_Status + 
-        Age + Sex + Body_Mass_Index, family = gaussian(link = "identity"), 
+    geeglm(formula = Estimated_GFR ~ Hypertension_Status + Months_From_Baseline + 
+        Body_Mass_Index + Sex + Age, family = gaussian(link = "identity"), 
         data = chronic_data, id = Patient_ID, waves = Visit_Number, 
         corstr = "ar1")
 
      Coefficients:
                            Estimate  Std.err    Wald Pr(>|W|)    
     (Intercept)            84.12031  2.73613  945.21   <2e-16 ***
-    Months_From_Baseline   -0.29853  0.00533 3133.94   <2e-16 ***
     Hypertension_StatusYes -2.74317  0.87997    9.72   0.0018 ** 
-    Age                    -0.31848  0.02303  191.19   <2e-16 ***
-    SexMale                 0.30965  0.87304    0.13   0.7228    
+    Months_From_Baseline   -0.29853  0.00533 3133.94   <2e-16 ***
     Body_Mass_Index         0.06952  0.08550    0.66   0.4162    
+    SexMale                 0.30965  0.87304    0.13   0.7228    
+    Age                    -0.31848  0.02303  191.19   <2e-16 ***
     ---
     Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
@@ -942,8 +919,7 @@ sensitive to the assumed correlation structure.
 
 ``` r
 Model2_Hypertension_EXCH <- geeglm(
-  Estimated_GFR ~ Months_From_Baseline +
-    Hypertension_Status + Age + Sex + Body_Mass_Index,
+  Estimated_GFR ~ Hypertension_Status + Months_From_Baseline + Body_Mass_Index + Sex + Age,
   id = Patient_ID,
   waves = Visit_Number,
   family = gaussian(link = "identity"),
@@ -955,19 +931,19 @@ summary(Model2_Hypertension_EXCH)
 ```
 
     Call:
-    geeglm(formula = Estimated_GFR ~ Months_From_Baseline + Hypertension_Status + 
-        Age + Sex + Body_Mass_Index, family = gaussian(link = "identity"), 
+    geeglm(formula = Estimated_GFR ~ Hypertension_Status + Months_From_Baseline + 
+        Body_Mass_Index + Sex + Age, family = gaussian(link = "identity"), 
         data = chronic_data, id = Patient_ID, waves = Visit_Number, 
         corstr = "exchangeable")
 
      Coefficients:
                            Estimate  Std.err    Wald Pr(>|W|)    
     (Intercept)            84.06491  2.73166  947.06   <2e-16 ***
-    Months_From_Baseline   -0.30210  0.00515 3447.71   <2e-16 ***
     Hypertension_StatusYes -2.70457  0.87794    9.49   0.0021 ** 
-    Age                    -0.31676  0.02295  190.46   <2e-16 ***
-    SexMale                 0.40199  0.87083    0.21   0.6444    
+    Months_From_Baseline   -0.30210  0.00515 3447.71   <2e-16 ***
     Body_Mass_Index         0.06540  0.08556    0.58   0.4446    
+    SexMale                 0.40199  0.87083    0.21   0.6444    
+    Age                    -0.31676  0.02295  190.46   <2e-16 ***
     ---
     Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
@@ -1026,22 +1002,11 @@ Because medication adherence is represented by two regression
 coefficients, a joint Wald test is needed to assess its overall
 association with mean eGFR.
 
-The corresponding hypotheses are:
-
-$$
-H_0: \beta_2 = \beta_3 = 0
-$$
-
-$$
-H_A: \text{At least one coefficient is nonzero}
-$$
-
 ## Model 3: AR-1 Working Correlation
 
 ``` r
 Model3_Med_Adhere_AR1 <- geeglm(
-  Estimated_GFR ~ Months_From_Baseline +
-    Medication_Adherence + Age + Sex + Body_Mass_Index,
+  Estimated_GFR ~ Medication_Adherence + Months_From_Baseline + Body_Mass_Index + Sex + Age,
   id = Patient_ID,
   waves = Visit_Number,
   family = gaussian(link = "identity"),
@@ -1053,20 +1018,20 @@ summary(Model3_Med_Adhere_AR1)
 ```
 
     Call:
-    geeglm(formula = Estimated_GFR ~ Months_From_Baseline + Medication_Adherence + 
-        Age + Sex + Body_Mass_Index, family = gaussian(link = "identity"), 
+    geeglm(formula = Estimated_GFR ~ Medication_Adherence + Months_From_Baseline + 
+        Body_Mass_Index + Sex + Age, family = gaussian(link = "identity"), 
         data = chronic_data, id = Patient_ID, waves = Visit_Number, 
         corstr = "ar1")
 
      Coefficients:
                                  Estimate  Std.err    Wald Pr(>|W|)    
     (Intercept)                  82.02770  2.73433  899.95   <2e-16 ***
-    Months_From_Baseline         -0.29853  0.00533 3133.94   <2e-16 ***
     Medication_AdherenceModerate  0.40874  1.12923    0.13    0.717    
     Medication_AdherenceHigh      2.22090  1.19103    3.48    0.062 .  
-    Age                          -0.31987  0.02324  189.45   <2e-16 ***
-    SexMale                       0.30608  0.87421    0.12    0.726    
+    Months_From_Baseline         -0.29853  0.00533 3133.94   <2e-16 ***
     Body_Mass_Index               0.05845  0.08515    0.47    0.492    
+    SexMale                       0.30608  0.87421    0.12    0.726    
+    Age                          -0.31987  0.02324  189.45   <2e-16 ***
     ---
     Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
@@ -1090,8 +1055,7 @@ correlation structure.
 
 ``` r
 Model3_Med_Adhere_EXCH <- geeglm(
-  Estimated_GFR ~ Months_From_Baseline +
-    Medication_Adherence + Age + Sex + Body_Mass_Index,
+  Estimated_GFR ~ Medication_Adherence + Months_From_Baseline + Age + Sex + Body_Mass_Index,
   id = Patient_ID,
   waves = Visit_Number,
   family = gaussian(link = "identity"),
@@ -1103,7 +1067,7 @@ summary(Model3_Med_Adhere_EXCH)
 ```
 
     Call:
-    geeglm(formula = Estimated_GFR ~ Months_From_Baseline + Medication_Adherence + 
+    geeglm(formula = Estimated_GFR ~ Medication_Adherence + Months_From_Baseline + 
         Age + Sex + Body_Mass_Index, family = gaussian(link = "identity"), 
         data = chronic_data, id = Patient_ID, waves = Visit_Number, 
         corstr = "exchangeable")
@@ -1111,9 +1075,9 @@ summary(Model3_Med_Adhere_EXCH)
      Coefficients:
                                  Estimate  Std.err    Wald Pr(>|W|)    
     (Intercept)                  81.99545  2.73372  899.65   <2e-16 ***
-    Months_From_Baseline         -0.30210  0.00515 3447.71   <2e-16 ***
     Medication_AdherenceModerate  0.45640  1.12501    0.16    0.685    
     Medication_AdherenceHigh      2.12640  1.18874    3.20    0.074 .  
+    Months_From_Baseline         -0.30210  0.00515 3447.71   <2e-16 ***
     Age                          -0.31819  0.02316  188.83   <2e-16 ***
     SexMale                       0.39893  0.87203    0.21    0.647    
     Body_Mass_Index               0.05475  0.08521    0.41    0.521    

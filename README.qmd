@@ -531,15 +531,6 @@ All coefficient interpretations hold the other covariates constant. The model no
 
 The interaction coefficient, $\beta_3$, is the primary coefficient of interest.
 
-The corresponding hypotheses are:
-
-$$
-H_0: \beta_3 = 0
-$$
-
-$$
-H_A: \beta_3 \neq 0
-$$
 
 ### Model 1: AR-1 Working Correlation
 
@@ -547,8 +538,7 @@ $$
 #| label: model1-AR1
 
 Model1_AR1 <- geeglm(
-  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status +
-    Age + Sex + Body_Mass_Index,
+  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + Body_Mass_Index + Sex + Age,
 
   # Patient-level clusters
   id = Patient_ID,
@@ -574,8 +564,7 @@ An exchangeable GEE is fitted using the same mean and variance functions to asse
 #| label: model1-Exchangeable
 
 Model1_GEE_exch <- geeglm(
-  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status +
-    Age + Sex + Body_Mass_Index,
+  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + Body_Mass_Index + Sex + Age,
   id = Patient_ID,
   waves = Visit_Number,
   family = gaussian(link = "identity"),
@@ -600,25 +589,16 @@ $$
 \begin{aligned}
 E(Y_{ij} \mid X_{ij}) ={}&
 \beta_0 +
-\beta_1 \text{Time}_{ij} \\
-&+ \beta_2 \text{Hypertension}_{ij} \\
+\beta_1 \text{Hypertension}_{ij} \\
+&+ \beta_2 \text{Time}_{ij} \\
 &+ \beta_3 \text{Age}_i \\
 &+ \beta_4 \text{Male}_i \\
 &+ \beta_5 \text{BMI}_i
 \end{aligned}
 $$
 
-The primary coefficient of interest is $\beta_2$, which represents the adjusted difference in mean eGFR between patients with and without hypertension.
+The primary coefficient of interest is $\beta_1$, which represents the adjusted difference in mean eGFR between patients with and without hypertension.
 
-The corresponding hypotheses are:
-
-$$
-H_0: \beta_2 = 0
-$$
-
-$$
-H_A: \beta_2 \neq 0
-$$
 
 ## Model 2: AR-1 Working Correlation
 
@@ -626,8 +606,7 @@ $$
 #| label: model2-Hypertension-AR1
 
 Model2_Hypertension_AR1 <- geeglm(
-  Estimated_GFR ~ Months_From_Baseline +
-    Hypertension_Status + Age + Sex + Body_Mass_Index,
+  Estimated_GFR ~ Hypertension_Status + Months_From_Baseline + Body_Mass_Index + Sex + Age,
   id = Patient_ID,
   waves = Visit_Number,
   family = gaussian(link = "identity"),
@@ -648,8 +627,7 @@ An additional model with exchangeable working correlation is fitted to examine w
 #| label: model2-Hypertension-Exchangeable
 
 Model2_Hypertension_EXCH <- geeglm(
-  Estimated_GFR ~ Months_From_Baseline +
-    Hypertension_Status + Age + Sex + Body_Mass_Index,
+  Estimated_GFR ~ Hypertension_Status + Months_From_Baseline + Body_Mass_Index + Sex + Age,
   id = Patient_ID,
   waves = Visit_Number,
   family = gaussian(link = "identity"),
@@ -695,24 +673,13 @@ Where:
 
 Because medication adherence is represented by two regression coefficients, a joint Wald test is needed to assess its overall association with mean eGFR.
 
-The corresponding hypotheses are:
-
-$$
-H_0: \beta_2 = \beta_3 = 0
-$$
-
-$$
-H_A: \text{At least one coefficient is nonzero}
-$$
-
 ## Model 3: AR-1 Working Correlation
 
 ```{r}
 #| label: model3-Medication-Adherence-AR1
 
 Model3_Med_Adhere_AR1 <- geeglm(
-  Estimated_GFR ~ Months_From_Baseline +
-    Medication_Adherence + Age + Sex + Body_Mass_Index,
+  Estimated_GFR ~ Medication_Adherence + Months_From_Baseline + Body_Mass_Index + Sex + Age,
   id = Patient_ID,
   waves = Visit_Number,
   family = gaussian(link = "identity"),
@@ -733,8 +700,7 @@ An additional exchangeable GEE is fitted to evaluate the sensitivity of the medi
 #| label: model3-Medication-Adherence-Exchangeable
 
 Model3_Med_Adhere_EXCH <- geeglm(
-  Estimated_GFR ~ Months_From_Baseline +
-    Medication_Adherence + Age + Sex + Body_Mass_Index,
+  Estimated_GFR ~ Medication_Adherence + Months_From_Baseline + Age + Sex + Body_Mass_Index,
   id = Patient_ID,
   waves = Visit_Number,
   family = gaussian(link = "identity"),

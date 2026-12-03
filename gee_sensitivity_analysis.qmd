@@ -1,0 +1,333 @@
+---
+title: "PUBH 7430: GEE Sensitivity Analysis"
+format:
+  html:
+    embed-resources: true
+    toc: true
+    code-fold: true
+execute:
+  echo: true
+  message: false
+  warning: true
+---
+
+# Analysis setup
+
+The three prespecified Gaussian identity-link GEE models with AR(1) working correlation are the reference models. Each sensitivity model changes one assumption only: working correlation, time functional form, variance function, or link function. Covariate adjustment is unchanged. All inference uses cluster-level sandwich covariance estimates and two-sided Wald tests.
+
+```{r}
+#| label: setup
+library(here)
+library(dplyr)
+library(geepack)
+library(knitr)
+library(ggplot2)
+
+raw <- read.csv(here::here("Chronic_Disease_EHR_Dataset.csv"))
+
+visits <- c(0, 6, 12, 18)
+adherence_levels <- c("High", "Moderate", "Low")
+dat <- raw |>
+  transmute(id = Patient_ID, visit = Visit_Number,
+            time = Months_From_Baseline, egfr = Estimated_GFR,
+            diabetes = as.integer(Diabetes_Status == "Yes"),
+            hypertension = as.integer(Hypertension_Status == "Yes"),
+            adherence = factor(Medication_Adherence, levels = adherence_levels),
+            age = Age, male = as.integer(Sex == "Male"),
+            bmi = Body_Mass_Index) |>
+  arrange(id, visit) |>
+  mutate(id = match(id, unique(id)), time_f = factor(time, levels = visits))
+
+base <- filter(dat, time == 0)
+
+formulas <- list(
+  Model1 = egfr ~ time * diabetes + age + male + bmi,
+  Model2 = egfr ~ hypertension + time + bmi + male + age,
+  Model3 = egfr ~ adherence + time + bmi + male + age
+)
+
+specs <- data.frame(
+  model = c("Baseline", "Exchangeable", "Independence", "Unstructured",
+            "Categorical time", "Gamma identity", "Gaussian log"),
+  variance = c(rep("Gaussian", 5), "Gamma", "Gaussian"),
+  link = c(rep("identity", 6), "log"),
+  corstr = c("ar1", "exchangeable", "independence", "unstructured",
+             "ar1", "ar1", "ar1"),
+  categorical = c(FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE)
+)
+kable(specs, caption = "One-at-a-time model specifications (applied to each objective).")
+```
+
+The analysis includes `r nrow(base)` patients and `r nrow(dat)` observations. All models use the same analysis population.
+
+# Fit reference and sensitivity models
+
+```{r}
+#| label: gee-fits
+fit_one <- function(form, spec) {
+  if (spec$categorical)
+    form <- as.formula(gsub("\\btime\\b", "time_f", paste(deparse(form), collapse = " ")))
+  fam <- if (spec$variance == "Gamma") Gamma(link = spec$link) else gaussian(link = spec$link)
+  geeglm(form, family = fam, data = dat, id = id, waves = visit,
+         corstr = spec$corstr, std.err = "san.se")
+}
+
+fits <- lapply(formulas, function(form) {
+  setNames(lapply(seq_len(nrow(specs)), function(i) fit_one(form, specs[i, ])),
+           specs$model)
+})
+```
+
+# Common inference functions
+
+All additive comparisons below use the same eGFR outcome scale, including the log-link sensitivity model. Predictions are evaluated at the overall baseline means of age, BMI and the male indicator, consistent with the primary analysis. Under a nonlinear link, these are predictions at a fixed covariate profile, not averages over the full patient-level covariate distribution.
+
+```{r}
+#| label: inference
+# Construct a reference profile; only the predictors under comparison vary.
+profile <- function(time, diabetes = 0, hypertension = 0, adherence = "High") {
+  data.frame(time = time, time_f = factor(time, levels = visits),
+             diabetes = diabetes, hypertension = hypertension,
+             adherence = factor(adherence, levels = adherence_levels),
+             age = mean(base$age), male = mean(base$male), bmi = mean(base$bmi))
+}
+
+# Predicted means and derivatives with respect to beta.
+# The delta method works for both identity and log links.
+prediction <- function(fit, newdata) {
+  X <- model.matrix(delete.response(terms(fit)), newdata,
+                    contrasts.arg = fit$contrasts, xlev = fit$xlevels)
+  X <- X[, names(coef(fit)), drop = FALSE]
+  eta <- drop(X %*% coef(fit))
+  mu <- fit$family$linkinv(eta)
+  G <- X * fit$family$mu.eta(eta)
+  list(mu = mu, G = G)
+}
+
+wald_result <- function(est, se) {
+  c(Estimate = est, SE = se, Lower = est - 1.96 * se,
+    Upper = est + 1.96 * se,
+    P = 2 * pnorm(-abs(est / se)))
+}
+
+mean_contrast <- function(fit, newdata, weights) {
+  p <- prediction(fit, newdata)
+  L <- drop(crossprod(weights, p$G))
+  est <- sum(weights * p$mu)
+  se <- sqrt(drop(t(L) %*% vcov(fit) %*% L))
+  wald_result(est, se)
+}
+
+coef_contrast <- function(fit, weights) {
+  L <- setNames(numeric(length(coef(fit))), names(coef(fit)))
+  L[names(weights)] <- weights
+  est <- sum(L * coef(fit))
+  se <- sqrt(drop(t(L) %*% vcov(fit) %*% L))
+  wald_result(est, se)
+}
+
+joint_wald <- function(fit, coef_names) {
+  b <- coef(fit)[coef_names]
+  V <- vcov(fit)[coef_names, coef_names, drop = FALSE]
+  stat <- drop(crossprod(b, solve(V, b)))
+  c(Chisq = stat, DF = length(b), P = pchisq(stat, df = length(b), lower.tail = FALSE))
+}
+
+fmt_p <- function(x) format.pval(x, digits = 3, eps = .001)
+fmt_ci <- function(lo, hi) sprintf("(%.3f, %.3f)", lo, hi)
+show_effects <- function(z, caption) {
+  kable(z |> transmute(Model, Effect, Estimate = round(Estimate, 3),
+                        `Robust SE` = round(SE, 3), `95% CI` = fmt_ci(Lower, Upper),
+                        `p-value` = fmt_p(P)), caption = caption)
+}
+
+as_effect <- function(model, effect, result) {
+  data.frame(Model = model, Effect = effect, as.list(result), check.names = FALSE)
+}
+```
+
+# Model 1: Time by diabetes interaction
+
+## Comparable effects on the original eGFR scale
+
+The primary contrast is the difference in 18-month change between patients with and without diabetes. Dividing by 18 gives the difference in average monthly change over the follow-up. For the continuous-time identity-link models, this equals the original time-by-diabetes coefficient. For categorical time or the log link, it is an endpoint-based average monthly contrast, not a constant instantaneous slope.
+
+```{r}
+#| label: diabetes-effects
+# Order: diabetes at 18 and 0 months, then no diabetes at 18 and 0 months.
+nd1 <- profile(time = c(18, 0, 18, 0), diabetes = c(1, 1, 0, 0))
+w1 <- c(1, -1, -1, 1)
+
+m1 <- bind_rows(lapply(names(fits$Model1), function(s) {
+  fit <- fits$Model1[[s]]
+  bind_rows(
+    as_effect(s, "Without diabetes: average monthly change",
+              mean_contrast(fit, nd1, c(0, 0, 1, -1) / 18)),
+    as_effect(s, "With diabetes: average monthly change",
+              mean_contrast(fit, nd1, c(1, -1, 0, 0) / 18)),
+    as_effect(s, "Diabetes minus no diabetes: monthly change difference",
+              mean_contrast(fit, nd1, w1 / 18))
+  )
+}))
+show_effects(filter(m1, Effect == "Diabetes minus no diabetes: monthly change difference"),
+             "Table 1. Sensitivity of the primary effect (eGFR units per month).")
+show_effects(filter(m1, Effect != "Diabetes minus no diabetes: monthly change difference"),
+             "Table 2. Estimated group-specific average monthly eGFR changes.")
+```
+
+## Native-scale interaction tests
+
+The linear-time identity-link models test one additive interaction coefficient; categorical time tests all three time-by-diabetes coefficients jointly (3 df). The log-link model tests a multiplicative interaction (ratio of monthly mean ratios = 1), which is not the same null hypothesis as zero additive change difference.
+
+```{r}
+#| label: diabetes-joint-test
+m1_tests <- bind_rows(lapply(names(fits$Model1), function(s) {
+  fit <- fits$Model1[[s]]
+  tt <- grep("^time.*:diabetes$", names(coef(fit)), value = TRUE)
+  result <- joint_wald(fit, tt)
+  data.frame(Model = s, Test = if (s == "Categorical time") "Joint interaction" else if (s == "Gaussian log") "Multiplicative interaction" else "Additive interaction",
+             Chisq = result["Chisq"], DF = result["DF"], P = result["P"], row.names = NULL)
+}))
+kable(m1_tests |> mutate(Chisq = round(Chisq, 3), P = fmt_p(P)),
+      caption = "Table 3. Native-scale time-by-diabetes Wald tests.")
+```
+
+## Check the linear-time assumption
+
+```{r}
+#| label: fig-time
+#| fig-cap: "Adjusted mean eGFR trajectories under continuous and categorical time. Points represent the four observed visit times; ribbons are pointwise 95% confidence intervals."
+#| fig-width: 8
+#| fig-height: 4.5
+pdat <- bind_rows(lapply(c("Baseline", "Categorical time"), function(s) {
+  fit <- fits$Model1[[s]]
+  nd <- profile(time = rep(visits, 2), diabetes = rep(0:1, each = 4))
+  pp <- prediction(fit, nd)
+  se <- sqrt(rowSums((pp$G %*% vcov(fit)) * pp$G))
+  data.frame(Model = s, time = nd$time,
+             Diabetes = factor(nd$diabetes, levels = 0:1,
+                               labels = c("Without diabetes", "With diabetes")),
+             mean = pp$mu, lower = pp$mu - 1.96 * se, upper = pp$mu + 1.96 * se)
+}))
+ggplot(pdat, aes(time, mean, colour = Diabetes, fill = Diabetes)) +
+  geom_ribbon(aes(ymin = lower, ymax = upper), alpha = .15, colour = NA) +
+  geom_line(linewidth = .9) + geom_point(size = 2) +
+  facet_wrap(~ Model) + scale_x_continuous(breaks = visits) +
+  labs(x = "Months from baseline", y = "Adjusted mean eGFR", colour = NULL, fill = NULL) +
+  theme_bw() + theme(legend.position = "bottom")
+```
+
+# Model 2: Hypertension
+
+The common additive contrast compares hypertension with no hypertension at each of the four visits and averages the four differences equally. This is the original hypertension coefficient for identity-link models. With the log link, the absolute difference may vary with time, so the same four-visit average is used for comparability.
+
+```{r}
+#| label: hypertension-effects
+nd2 <- profile(time = rep(visits, 2), hypertension = rep(c(1, 0), each = 4))
+w2 <- rep(c(1/4, -1/4), each = 4)
+m2 <- bind_rows(lapply(names(fits$Model2), function(s) {
+  as_effect(s, "Hypertension vs. no hypertension", mean_contrast(fits$Model2[[s]], nd2, w2))
+}))
+show_effects(m2, "Table 4. Sensitivity of the adjusted hypertension association (eGFR units).")
+```
+
+# Model 3: Medication adherence
+
+The joint Wald test is conducted on the native link scale for each model, with high adherence as the reference group. Following the SAP, pairwise comparisons are reported only when the corresponding model's joint test is significant at 0.05. Pairwise p-values are nominal (unadjusted), as in the original analysis. Additive contrasts are averaged equally across the four visits, at the same reference covariate profile as Model 2.
+
+```{r}
+#| label: adherence-joint
+terms3 <- c("adherenceModerate", "adherenceLow")
+m3_tests <- bind_rows(lapply(names(fits$Model3), function(s) {
+  result <- joint_wald(fits$Model3[[s]], terms3)
+  data.frame(Model = s, Chisq = result["Chisq"], DF = result["DF"], P = result["P"], row.names = NULL)
+}))
+kable(m3_tests |> mutate(Chisq = round(Chisq, 3), P = fmt_p(P)),
+      caption = "Table 5. Joint Wald tests for medication adherence.")
+```
+
+```{r}
+#| label: adherence-contrasts
+pairs3 <- list(c("Moderate", "High"), c("Low", "High"), c("Low", "Moderate"))
+m3 <- bind_rows(lapply(names(fits$Model3), function(s) {
+  p <- m3_tests$P[match(s, m3_tests$Model)]
+  if (p >= .05) return(NULL)
+  fit <- fits$Model3[[s]]
+  bind_rows(lapply(pairs3, function(pair) {
+    nd <- profile(time = rep(visits, 2), adherence = rep(pair, each = 4))
+    as_effect(s, paste(pair, collapse = " vs. "), mean_contrast(fit, nd, w2))
+  }))
+}))
+if (nrow(m3) > 0) {
+  show_effects(m3, "Table 6. Pairwise adherence contrasts after a significant joint test (nominal inference).")
+} else {
+  cat("No model had a significant overall adherence test; no pairwise comparisons are reported.")
+}
+```
+
+# Additional interpretation of the log-link models
+
+Log-link coefficients estimate multiplicative rather than additive effects. The table below reports the native-scale ratios and their confidence intervals. These are supplemental to the comparable additive contrasts above; ratios are not directly compared with identity-link coefficients.
+
+```{r}
+#| label: log-link-effects
+ratio_effect <- function(fit, effect, weights) {
+  z <- coef_contrast(fit, weights)
+  data.frame(Effect = effect, Ratio = exp(z["Estimate"]),
+             Lower = exp(z["Lower"]), Upper = exp(z["Upper"]),
+             P = z["P"], row.names = NULL)
+}
+log_results <- bind_rows(
+  ratio_effect(fits$Model1[["Gaussian log"]],
+               "Model 1: ratio of monthly eGFR mean ratios (diabetes vs. no diabetes)", c(`time:diabetes` = 1)),
+  ratio_effect(fits$Model2[["Gaussian log"]],
+               "Model 2: hypertension vs. no hypertension mean ratio", c(hypertension = 1))
+)
+p_log3 <- m3_tests$P[m3_tests$Model == "Gaussian log"]
+if (p_log3 < .05) {
+  f <- fits$Model3[["Gaussian log"]]
+  log_results <- bind_rows(log_results,
+    ratio_effect(f, "Model 3: moderate vs. high mean ratio", c(adherenceModerate = 1)),
+    ratio_effect(f, "Model 3: low vs. high mean ratio", c(adherenceLow = 1)),
+    ratio_effect(f, "Model 3: low vs. moderate mean ratio", c(adherenceLow = 1, adherenceModerate = -1)))
+}
+kable(log_results |> transmute(Effect, Ratio = round(Ratio, 3),
+                               `95% CI` = fmt_ci(Lower, Upper), `p-value` = fmt_p(P)),
+      caption = "Table 7. Native-scale multiplicative estimates from Gaussian log-link GEE.")
+```
+
+# Residual diagnostics for variance and link sensitivity
+
+Compare the scaled Pearson residual plots to assess whether changing the variance function or link addresses residual mean trends or changes in spread. These diagnostic plots are not a rule for selecting the smallest p-value.
+
+```{r}
+#| label: fig-residuals
+#| fig-cap: "Scaled Pearson residuals against fitted means for the baseline, Gamma identity, and Gaussian log models. Dashed lines are diagnostic guides, not formal acceptance bounds."
+#| fig-width: 9
+#| fig-height: 7
+resid_dat <- bind_rows(lapply(names(fits), function(m) {
+  bind_rows(lapply(c("Baseline", "Gamma identity", "Gaussian log"), function(s) {
+    fit <- fits[[m]][[s]]
+    mu <- fitted(fit)
+    r <- (dat$egfr - mu) / sqrt(fit$family$variance(mu))
+    sc <- sqrt(fit$geese$gamma[1])
+    data.frame(Objective = m, Model = s, Fitted = mu, Residual = r / sc)
+  }))
+}))
+resid_dat$Model <- factor(resid_dat$Model, levels = c("Baseline", "Gamma identity", "Gaussian log"))
+ggplot(resid_dat, aes(Fitted, Residual)) +
+  geom_point(size = .35, alpha = .12) +
+  geom_smooth(method = "lm", formula = y ~ poly(x, 2), se = FALSE, linewidth = .6) +
+  geom_hline(yintercept = c(-2, 0, 2), linetype = 2, colour = "grey45") +
+  facet_grid(Objective ~ Model, scales = "free_x") +
+  labs(x = "Fitted eGFR", y = "Scaled Pearson residual") + theme_bw()
+```
+
+# Conclusion
+
+- **Model 1 (Diabetes):** The estimated difference in monthly eGFR change was stable across all specifications (-0.094 to -0.089; all p < 0.001). Categorical-time and linear-time trajectories were nearly identical.
+- **Model 2 (Hypertension):** The association remained negative across models but was stronger with Gamma identity (-4.58; p < 0.001) and was not significant with Gaussian log (-0.67; p = 0.407).
+- **Model 3 (Adherence):** The overall association was not significant in the baseline model (p = 0.104) or other alternatives, except Gamma identity (p < 0.001).
+- **Overall:** The primary finding is robust, whereas the secondary findings are sensitive to variance or link choices. Residual plots show no clear improvement over Gaussian identity, so retain the prespecified AR(1) models and report these discrepancies.
+
+AI use disclosure (draft): ChatGPT assisted with implementing the sensitivity analyses in R, formatting the outputs, and drafting the brief sensitivity summary. The group should verify the fits, diagnostic plots and scientific interpretations and revise the disclosure to match the course policy and actual use.

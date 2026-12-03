@@ -16,7 +16,7 @@ library(ggplot2)
 library(geepack)
 library(knitr)
 
-raw <- read.csv(here::here("7430", "data", "Chronic_Disease_EHR_Dataset.csv"))
+raw <- read.csv(here::here("Chronic_Disease_EHR_Dataset.csv"))
 dat <- raw |>
   transmute(id = Patient_ID, visit = Visit_Number,
             time = Months_From_Baseline, egfr = Estimated_GFR,

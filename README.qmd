@@ -479,7 +479,6 @@ AR-1 is selected as the primary working correlation structure, while exchangeabl
 
 The empirical correlation matrix describes correlations between the observed outcomes, whereas GEE working correlation parameters describe correlation after accounting for the specified mean and variance models.
 
-# Fitting the Models
 
 Generalized estimating equations (GEE) are used to estimate population-average associations between the predictors of interest and mean eGFR while accounting for correlation among repeated measurements from the same patient.
 
@@ -497,7 +496,7 @@ The identity link allows regression coefficients to be interpreted directly as d
 
 GEE uses sandwich variance estimation to obtain standard errors that are robust to misspecification of the working correlation and variance structures, assuming a correctly specified mean model and a sufficiently large number of independent clusters.
 
-## Primary Objective: Diabetes and Changes in eGFR Over Time
+# Primary Objective: Diabetes and Changes in eGFR Over Time
 
 The primary objective is to determine whether patients with diabetes experience a greater decline in kidney function over time than patients without diabetes.
 
@@ -533,7 +532,7 @@ All coefficient interpretations hold the other covariates constant. The model no
 The interaction coefficient, $\beta_3$, is the primary coefficient of interest.
 
 
-### Model 1: AR-1 Working Correlation
+## Model 1: AR-1 Working Correlation
 
 ```{r}
 #| label: model1-AR1
@@ -557,25 +556,8 @@ summary(Model1_AR1)
 
 
 
-### Model 1: Exchangeable Working Correlation
 
-An exchangeable GEE is fitted using the same mean and variance functions to assess whether the results are sensitive to the choice of working correlation structure.
-
-```{r}
-#| label: model1-Exchangeable
-
-Model1_GEE_exch <- geeglm(
-  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + Body_Mass_Index + Sex + Age,
-  id = Patient_ID,
-  waves = Visit_Number,
-  family = gaussian(link = "identity"),
-  data = chronic_data,
-  corstr = "exchangeable"
-)
-
-summary(Model1_GEE_exch)
-```
-### Primary Model Results
+## Diabetes Model Results
 
 The `esticon()` function from the `doBy` package is used to
 obtain coefficient estimates and 95% confidence intervals.
@@ -596,6 +578,30 @@ Model1_results <- esticon(Model1_AR1, L, conf.int = TRUE, level = 0.95)
 
 Model1_results %>%
   kable(digits = 3)
+```
+
+
+[blah blah blah written results goes here]
+
+
+### Sensitivity Analysis
+####  Exchangeable Working Correlation
+
+An exchangeable GEE is fitted using the same mean and variance functions to assess whether the results are sensitive to the choice of working correlation structure.
+
+```{r}
+#| label: model1-Exchangeable
+
+Model1_GEE_exch <- geeglm(
+  Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + Body_Mass_Index + Sex + Age,
+  id = Patient_ID,
+  waves = Visit_Number,
+  family = gaussian(link = "identity"),
+  data = chronic_data,
+  corstr = "exchangeable"
+)
+
+summary(Model1_GEE_exch)
 ```
 
 
@@ -647,7 +653,7 @@ baseline_data %>%
 
 
 
-## Observed Mean eGFR Trajectories by Hypertension Status
+### Observed Mean eGFR Trajectories by Hypertension Status
 
 Observed mean eGFR is calculated at each time point for
 patients with and without hypertension to examine
@@ -707,6 +713,8 @@ Mean eGFR declined over time among patients with and without
 hypertension. However, patients with hypertension consistently
 had lower observed mean eGFR throughout the study period.
 
+# Secondary Objective: Hypertension Status
+
 ## Model 2: AR-1 Working Correlation
 
 ```{r}
@@ -725,8 +733,21 @@ summary(Model2_Hypertension_AR1)
 ```
 
 
+## Hypertension Model Results
 
-## Model 2: Exchangeable Working Correlation
+Mean eGFR at baseline among patients with hypertension was
+65.65 (SD = 19.24), compared with 67.88 (SD = 19.11) among
+patients without hypertension.
+
+Fitting a Gaussian GEE with an identity link and AR-1 working
+correlation structure, we estimated that patients with
+hypertension had a mean eGFR 2.74 units lower than patients
+without hypertension, after adjusting for time, age, sex,
+and BMI (95% CI: 1.02 to 4.47 units lower; p = 0.0018).
+
+### Sensitivity Analysis
+
+#### Exchangeable Working Correlation
 
 An additional model with exchangeable working correlation is fitted to examine whether the association between hypertension and mean eGFR is sensitive to the assumed correlation structure.
 
@@ -743,20 +764,8 @@ Model2_Hypertension_EXCH <- geeglm(
 )
 
 summary(Model2_Hypertension_EXCH)
+
 ```
-## Hypertension Model Results
-
-Mean eGFR at baseline among patients with hypertension was
-65.65 (SD = 19.24), compared with 67.88 (SD = 19.11) among
-patients without hypertension.
-
-Fitting a Gaussian GEE with an identity link and AR-1 working
-correlation structure, we estimated that patients with
-hypertension had a mean eGFR 2.74 units lower than patients
-without hypertension, after adjusting for time, age, sex,
-and BMI (95% CI: 1.02 to 4.47 units lower; p = 0.0018).
-
-## Sensitivity Analysis
 
 The hypertension model was refitted using an exchangeable
 working correlation structure. Similar results were obtained,
@@ -764,8 +773,6 @@ with an estimated mean difference of -2.70
 (95% CI: -4.43 to -0.98; p = 0.0021), suggesting that the
 findings were not sensitive to the choice of working
 correlation structure.
-
-## Model Diagnostics: Hypertension
 
 
 
@@ -825,7 +832,8 @@ baseline_data %>%
   kable(digits = 2,
         format.args = list(nsmall = 2))
 ```
-## Observed Mean eGFR Trajectories by Medication Adhereance
+
+### Observed Mean eGFR Trajectories by Medication Adhereance
 
 
 ```{r}
@@ -928,7 +936,14 @@ summary(Model3_Med_Adhere_AR1)
 
 
 
-## Model 3: Exchangeable Working Correlation
+
+## Medication Adherence Model Results
+
+[blah blah blah written results goes here]
+
+#### Sensitivity Analysis
+
+##### Exchangeable Working Correlation
 
 An additional exchangeable GEE is fitted to evaluate the sensitivity of the medication adherence coefficient estimates to the choice of working correlation structure.
 
@@ -946,11 +961,4 @@ Model3_Med_Adhere_EXCH <- geeglm(
 
 summary(Model3_Med_Adhere_EXCH)
 ```
-
-## Medication Adherence Model Results
-
-
-
-## Sensitivity Analysis
-
 

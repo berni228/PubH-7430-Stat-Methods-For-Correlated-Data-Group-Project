@@ -663,8 +663,6 @@ The empirical correlation matrix describes correlations between the
 observed outcomes, whereas GEE working correlation parameters describe
 correlation after accounting for the specified mean and variance models.
 
-# Fitting the Models
-
 Generalized estimating equations (GEE) are used to estimate
 population-average associations between the predictors of interest and
 mean eGFR while accounting for correlation among repeated measurements
@@ -689,7 +687,7 @@ robust to misspecification of the working correlation and variance
 structures, assuming a correctly specified mean model and a sufficiently
 large number of independent clusters.
 
-## Primary Objective: Diabetes and Changes in eGFR Over Time
+# Primary Objective: Diabetes and Changes in eGFR Over Time
 
 The primary objective is to determine whether patients with diabetes
 experience a greater decline in kidney function over time than patients
@@ -733,7 +731,7 @@ their baseline values, as specified in the statistical analysis plan.
 The interaction coefficient, $\beta_3$, is the primary coefficient of
 interest.
 
-### Model 1: AR-1 Working Correlation
+## Model 1: AR-1 Working Correlation
 
 ``` r
 Model1_AR1 <- geeglm(
@@ -791,7 +789,51 @@ summary(Model1_AR1)
     alpha   0.9905 0.000479
     Number of clusters:   1750  Maximum cluster size: 4 
 
-### Model 1: Exchangeable Working Correlation
+## Diabetes Model Results
+
+The `esticon()` function from the `doBy` package is used to obtain
+coefficient estimates and 95% confidence intervals. An identity contrast
+matrix is used to estimate each regression coefficient individually.
+
+``` r
+# Identity matrix for individual regression coefficients
+L <- diag(length(coef(Model1_AR1)))
+
+rownames(L) <- names(coef(Model1_AR1))
+
+# Estimate individual coefficients and confidence intervals
+Model1_results <- esticon(Model1_AR1, L, conf.int = TRUE, level = 0.95)
+
+Model1_results %>%
+  kable(digits = 3)
+```
+
+<div id="tbl-Model1-AR1-Results">
+
+Table 6: Regression Coefficient Estimates and 95% Confidence Intervals
+for the Primary Gaussian GEE With AR-1 Working Correlation
+
+<div class="cell-output-display">
+
+|  | estimate | std.error | statistic | p.value | beta0 | df | lwr | upr |
+|:---|---:|---:|---:|---:|---:|---:|---:|---:|
+| (Intercept) | 83.433 | 2.747 | 922.285 | 0.000 | 0 | 1 | 78.049 | 88.818 |
+| Months_From_Baseline | -0.262 | 0.007 | 1526.395 | 0.000 | 0 | 1 | -0.275 | -0.248 |
+| Diabetes_StatusYes | -0.968 | 0.903 | 1.149 | 0.284 | 0 | 1 | -2.736 | 0.801 |
+| Body_Mass_Index | 0.057 | 0.085 | 0.441 | 0.507 | 0 | 1 | -0.111 | 0.224 |
+| SexMale | 0.288 | 0.874 | 0.109 | 0.742 | 0 | 1 | -1.425 | 2.002 |
+| Age | -0.321 | 0.023 | 192.526 | 0.000 | 0 | 1 | -0.366 | -0.275 |
+| Months_From_Baseline:Diabetes_StatusYes | -0.092 | 0.011 | 74.698 | 0.000 | 0 | 1 | -0.113 | -0.071 |
+
+</div>
+
+</div>
+
+\[blah blah blah written results goes here\]
+
+### Sensitivity Analysis
+
+#### Exchangeable Working Correlation
 
 An exchangeable GEE is fitted using the same mean and variance functions
 to assess whether the results are sensitive to the choice of working
@@ -839,46 +881,6 @@ summary(Model1_GEE_exch)
           Estimate Std.err
     alpha    0.982 0.00068
     Number of clusters:   1750  Maximum cluster size: 4 
-
-### Primary Model Results
-
-The `esticon()` function from the `doBy` package is used to obtain
-coefficient estimates and 95% confidence intervals. An identity contrast
-matrix is used to estimate each regression coefficient individually.
-
-``` r
-# Identity matrix for individual regression coefficients
-L <- diag(length(coef(Model1_AR1)))
-
-rownames(L) <- names(coef(Model1_AR1))
-
-# Estimate individual coefficients and confidence intervals
-Model1_results <- esticon(Model1_AR1, L, conf.int = TRUE, level = 0.95)
-
-Model1_results %>%
-  kable(digits = 3)
-```
-
-<div id="tbl-Model1-AR1-Results">
-
-Table 6: Regression Coefficient Estimates and 95% Confidence Intervals
-for the Primary Gaussian GEE With AR-1 Working Correlation
-
-<div class="cell-output-display">
-
-|  | estimate | std.error | statistic | p.value | beta0 | df | lwr | upr |
-|:---|---:|---:|---:|---:|---:|---:|---:|---:|
-| (Intercept) | 83.433 | 2.747 | 922.285 | 0.000 | 0 | 1 | 78.049 | 88.818 |
-| Months_From_Baseline | -0.262 | 0.007 | 1526.395 | 0.000 | 0 | 1 | -0.275 | -0.248 |
-| Diabetes_StatusYes | -0.968 | 0.903 | 1.149 | 0.284 | 0 | 1 | -2.736 | 0.801 |
-| Body_Mass_Index | 0.057 | 0.085 | 0.441 | 0.507 | 0 | 1 | -0.111 | 0.224 |
-| SexMale | 0.288 | 0.874 | 0.109 | 0.742 | 0 | 1 | -1.425 | 2.002 |
-| Age | -0.321 | 0.023 | 192.526 | 0.000 | 0 | 1 | -0.366 | -0.275 |
-| Months_From_Baseline:Diabetes_StatusYes | -0.092 | 0.011 | 74.698 | 0.000 | 0 | 1 | -0.113 | -0.071 |
-
-</div>
-
-</div>
 
 # Secondary Objective 1: Hypertension and Mean eGFR
 
@@ -943,7 +945,7 @@ Table 7: Baseline Mean eGFR by Hypertension Status
 
 </div>
 
-## Observed Mean eGFR Trajectories by Hypertension Status
+### Observed Mean eGFR Trajectories by Hypertension Status
 
 Observed mean eGFR is calculated at each time point for patients with
 and without hypertension to examine unadjusted longitudinal patterns.
@@ -1006,6 +1008,8 @@ Mean eGFR declined over time among patients with and without
 hypertension. However, patients with hypertension consistently had lower
 observed mean eGFR throughout the study period.
 
+# Secondary Objective: Hypertension Status
+
 ## Model 2: AR-1 Working Correlation
 
 ``` r
@@ -1050,7 +1054,21 @@ summary(Model2_Hypertension_AR1)
     alpha     0.99 0.000485
     Number of clusters:   1750  Maximum cluster size: 4 
 
-## Model 2: Exchangeable Working Correlation
+## Hypertension Model Results
+
+Mean eGFR at baseline among patients with hypertension was 65.65 (SD =
+19.24), compared with 67.88 (SD = 19.11) among patients without
+hypertension.
+
+Fitting a Gaussian GEE with an identity link and AR-1 working
+correlation structure, we estimated that patients with hypertension had
+a mean eGFR 2.74 units lower than patients without hypertension, after
+adjusting for time, age, sex, and BMI (95% CI: 1.02 to 4.47 units lower;
+p = 0.0018).
+
+### Sensitivity Analysis
+
+#### Exchangeable Working Correlation
 
 An additional model with exchangeable working correlation is fitted to
 examine whether the association between hypertension and mean eGFR is
@@ -1098,27 +1116,11 @@ summary(Model2_Hypertension_EXCH)
     alpha    0.981 0.000691
     Number of clusters:   1750  Maximum cluster size: 4 
 
-## Hypertension Model Results
-
-Mean eGFR at baseline among patients with hypertension was 65.65 (SD =
-19.24), compared with 67.88 (SD = 19.11) among patients without
-hypertension.
-
-Fitting a Gaussian GEE with an identity link and AR-1 working
-correlation structure, we estimated that patients with hypertension had
-a mean eGFR 2.74 units lower than patients without hypertension, after
-adjusting for time, age, sex, and BMI (95% CI: 1.02 to 4.47 units lower;
-p = 0.0018).
-
-## Sensitivity Analysis
-
 The hypertension model was refitted using an exchangeable working
 correlation structure. Similar results were obtained, with an estimated
 mean difference of -2.70 (95% CI: -4.43 to -0.98; p = 0.0021),
 suggesting that the findings were not sensitive to the choice of working
 correlation structure.
-
-## Model Diagnostics: Hypertension
 
 # Secondary Objective 2: Medication Adherence and Mean eGFR
 
@@ -1197,7 +1199,7 @@ Table 8: Observed Mean eGFR by Medication Adherence Category
 
 </div>
 
-## Observed Mean eGFR Trajectories by Medication Adhereance
+### Observed Mean eGFR Trajectories by Medication Adhereance
 
 ``` r
 mean_trajectories_med_adhere <- chronic_data %>%
@@ -1331,7 +1333,13 @@ summary(Model3_Med_Adhere_AR1)
     alpha     0.99 0.000487
     Number of clusters:   1750  Maximum cluster size: 4 
 
-## Model 3: Exchangeable Working Correlation
+## Medication Adherence Model Results
+
+\[blah blah blah written results goes here\]
+
+#### Sensitivity Analysis
+
+##### Exchangeable Working Correlation
 
 An additional exchangeable GEE is fitted to evaluate the sensitivity of
 the medication adherence coefficient estimates to the choice of working
@@ -1379,7 +1387,3 @@ summary(Model3_Med_Adhere_EXCH)
           Estimate  Std.err
     alpha    0.981 0.000693
     Number of clusters:   1750  Maximum cluster size: 4 
-
-## Medication Adherence Model Results
-
-## Sensitivity Analysis

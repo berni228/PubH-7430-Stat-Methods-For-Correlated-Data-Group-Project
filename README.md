@@ -867,6 +867,86 @@ The primary coefficient of interest is $\beta_1$, which represents the
 adjusted difference in mean eGFR between patients with and without
 hypertension.
 
+## Descriptive Statistics by Hypertension Status
+
+Before interpreting the regression model, baseline eGFR is summarized by
+hypertension status to provide an initial unadjusted comparison between
+the two groups.
+
+``` r
+baseline_data %>%
+  group_by(Hypertension_Status) %>%
+  summarize(
+    n = n(),
+    Mean_GFR = mean(Estimated_GFR),
+    SD_GFR = sd(Estimated_GFR),
+    .groups = "drop"
+  ) %>%
+  kable(digits = 4)
+```
+
+<div id="tbl-Baseline-GFR-Hypertension">
+
+Table 6: Baseline Mean eGFR by Hypertension Status
+
+<div class="cell-output-display">
+
+| Hypertension_Status |   n | Mean_GFR | SD_GFR |
+|:--------------------|----:|---------:|-------:|
+| No                  | 757 |     67.9 |   19.1 |
+| Yes                 | 993 |     65.6 |   19.2 |
+
+</div>
+
+</div>
+
+## Observed Mean eGFR Trajectories by Hypertension Status
+
+Observed mean eGFR is calculated at each time point for patients with
+and without hypertension to examine unadjusted longitudinal patterns.
+
+``` r
+mean_hypertension <- chronic_data %>%
+  group_by(
+    Hypertension_Status,
+    Months_From_Baseline
+  ) %>%
+  summarize(
+    Mean_GFR = mean(Estimated_GFR, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+ggplot(
+  mean_hypertension,
+  aes(
+    x = Months_From_Baseline,
+    y = Mean_GFR,
+    color = Hypertension_Status
+  )
+) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 3) +
+  scale_x_continuous(breaks = c(0, 6, 12, 18)) +
+  theme_minimal() +
+  labs(
+    x = "Months from Baseline",
+    y = "Mean Estimated GFR",
+    color = "Hypertension Status"
+  )
+```
+
+<div id="fig-Mean-GFR-Time-Hypertension">
+
+![](README_files/figure-commonmark/fig-Mean-GFR-Time-Hypertension-1.png)
+
+Figure 5: Observed Mean Estimated GFR Over Time by Hypertension Status
+
+</div>
+
+Mean eGFR declined over time among patients with and without
+hypertension. However, patients with hypertension consistently had lower
+observed mean eGFR throughout the study period.
+
 ## Model 2: AR-1 Working Correlation
 
 ``` r
@@ -959,6 +1039,28 @@ summary(Model2_Hypertension_EXCH)
     alpha    0.981 0.000691
     Number of clusters:   1750  Maximum cluster size: 4 
 
+## Hypertension Model Results
+
+Mean eGFR at baseline among patients with hypertension was 65.65 (SD =
+19.24), compared with 67.88 (SD = 19.11) among patients without
+hypertension.
+
+Fitting a Gaussian GEE with an identity link and AR-1 working
+correlation structure, we estimated that patients with hypertension had
+a mean eGFR 2.74 units lower than patients without hypertension, after
+adjusting for time, age, sex, and BMI (95% CI: 1.02 to 4.47 units lower;
+p = 0.0018).
+
+## Sensitivity Analysis
+
+The hypertension model was refitted using an exchangeable working
+correlation structure. Similar results were obtained, with an estimated
+mean difference of -2.70 (95% CI: -4.43 to -0.98; p = 0.0021),
+suggesting that the findings were not sensitive to the choice of working
+correlation structure.
+
+## Model Diagnostics: Hypertension
+
 # Secondary Objective 2: Medication Adherence and Mean eGFR
 
 The second secondary objective is to examine the association between
@@ -1001,6 +1103,39 @@ Where:
 Because medication adherence is represented by two regression
 coefficients, a joint Wald test is needed to assess its overall
 association with mean eGFR.
+
+## Descriptive Statistics by Medication Adherence
+
+Mean eGFR and standard deviations are calculated by medication adherence
+category to examine unadjusted differences across the three adherence
+groups.
+
+``` r
+baseline_data %>%
+  group_by(Medication_Adherence) %>%
+  summarize(
+    Mean_GFR = mean(Estimated_GFR, na.rm = TRUE),
+    SD_GFR = sd(Estimated_GFR, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  kable(digits = 2)
+```
+
+<div id="tbl-GFR-Medication-Adherence">
+
+Table 7: Observed Mean eGFR by Medication Adherence Category
+
+<div class="cell-output-display">
+
+| Medication_Adherence | Mean_GFR | SD_GFR |
+|:---------------------|---------:|-------:|
+| Low                  |     66.8 |   19.4 |
+| Moderate             |     66.0 |   19.1 |
+| High                 |     67.2 |   19.3 |
+
+</div>
+
+</div>
 
 ## Model 3: AR-1 Working Correlation
 
@@ -1095,3 +1230,7 @@ summary(Model3_Med_Adhere_EXCH)
           Estimate  Std.err
     alpha    0.981 0.000693
     Number of clusters:   1750  Maximum cluster size: 4 
+
+## Medication Adherence Model Results
+
+## Sensitivity Analysis

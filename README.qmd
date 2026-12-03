@@ -35,6 +35,7 @@ library(broom)
 library(gt)
 library(geepack)
 library(gtsummary)
+library(doBy)
 
 chronic_data <- read_csv("Chronic_Disease_EHR_Dataset.csv") %>%
 
@@ -335,7 +336,7 @@ Mean eGFR is calculated at each time point separately for patients with and with
 #| label: tbl-Mean-GFR-Time-Diabetes
 #| tbl-cap: "Observed Mean Estimated GFR at Each Time Point by Diabetes Status"
 
-mean_trajectories <- chronic_data %>%
+mean_trajectories_diabetes <- chronic_data %>%
   group_by(
     Diabetes_Status,
     Months_From_Baseline
@@ -355,7 +356,7 @@ mean_trajectories <- chronic_data %>%
     .groups = "drop"
   )
 
-mean_trajectories %>%
+mean_trajectories_diabetes %>%
   kable(digits = 2)
 ```
 
@@ -364,7 +365,7 @@ mean_trajectories %>%
 #| fig-cap: "Observed Mean Estimated GFR Trajectories Over Time by Diabetes Status. Shaded Regions Represent Pointwise 95% Confidence Intervals."
 
 ggplot(
-  mean_trajectories,
+  mean_trajectories_diabetes,
   aes(
     x = Months_From_Baseline,
     y = Mean_GFR,
@@ -574,8 +575,28 @@ Model1_GEE_exch <- geeglm(
 
 summary(Model1_GEE_exch)
 ```
+### Primary Model Results
 
+The `esticon()` function from the `doBy` package is used to
+obtain coefficient estimates and 95% confidence intervals.
+An identity contrast matrix is used to estimate each
+regression coefficient individually.
 
+```{r}
+#| label: tbl-Model1-AR1-Results
+#| tbl-cap: "Regression Coefficient Estimates and 95% Confidence Intervals for the Primary Gaussian GEE With AR-1 Working Correlation"
+
+# Identity matrix for individual regression coefficients
+L <- diag(length(coef(Model1_AR1)))
+
+rownames(L) <- names(coef(Model1_AR1))
+
+# Estimate individual coefficients and confidence intervals
+Model1_results <- esticon(Model1_AR1, L, conf.int = TRUE, level = 0.95)
+
+Model1_results %>%
+  kable(digits = 3)
+```
 
 
 # Secondary Objective 1: Hypertension and Mean eGFR
@@ -623,6 +644,9 @@ baseline_data %>%
         format.args = list(nsmall = 2))
 ```
 
+
+
+
 ## Observed Mean eGFR Trajectories by Hypertension Status
 
 Observed mean eGFR is calculated at each time point for
@@ -633,33 +657,50 @@ unadjusted longitudinal patterns.
 #| label: fig-Mean-GFR-Time-Hypertension
 #| fig-cap: "Observed Mean Estimated GFR Over Time by Hypertension Status"
 
-mean_hypertension <- chronic_data %>%
+
+mean_trajectories_hypertension <- chronic_data %>%
   group_by(
     Hypertension_Status,
     Months_From_Baseline
   ) %>%
   summarize(
+    n = sum(!is.na(Estimated_GFR)),
     Mean_GFR = mean(Estimated_GFR, na.rm = TRUE),
+    SD_GFR = sd(Estimated_GFR, na.rm = TRUE),
+
+    # Standard error of the observed mean at each time point
+    SE_GFR = SD_GFR / sqrt(n),
+
+    # Calculate pointwise 95% confidence intervals
+    Lower_CI = Mean_GFR - 1.96 * SE_GFR,
+    Upper_CI = Mean_GFR + 1.96 * SE_GFR,
+
     .groups = "drop"
   )
 
+
 ggplot(
-  mean_hypertension,
+  mean_trajectories_hypertension,
   aes(
     x = Months_From_Baseline,
     y = Mean_GFR,
-    color = Hypertension_Status
+    color = Hypertension_Status,
+    fill = Hypertension_Status
   )
 ) +
+  geom_ribbon(aes(ymin = Lower_CI, ymax = Upper_CI),
+              alpha = 0.15,
+              color = NA) +
   geom_line(linewidth = 1) +
   geom_point(size = 3) +
   scale_x_continuous(breaks = c(0, 6, 12, 18)) +
-  theme_minimal() +
-  labs(
-    x = "Months from Baseline",
-    y = "Mean Estimated GFR",
-    color = "Hypertension Status"
-  )
+  theme(legend.position = "top") +
+  theme_minimal()  +
+  theme(legend.position = "top") +
+  labs(x = "Months from Baseline",
+       y = "Mean Estimated GFR",
+       color = "Hypertension Status",
+       fill = "Hypertension Status")
 ```
 
 Mean eGFR declined over time among patients with and without
@@ -784,6 +825,89 @@ baseline_data %>%
   kable(digits = 2,
         format.args = list(nsmall = 2))
 ```
+## Observed Mean eGFR Trajectories by Medication Adhereance
+
+
+```{r}
+
+mean_trajectories_med_adhere <- chronic_data %>%
+  group_by(
+    Medication_Adherence,
+    Months_From_Baseline
+  ) %>%
+  summarize(
+    n = sum(!is.na(Estimated_GFR)),
+    Mean_GFR = mean(Estimated_GFR, na.rm = TRUE),
+    SD_GFR = sd(Estimated_GFR, na.rm = TRUE),
+
+    # Standard error of the observed mean at each time point
+    SE_GFR = SD_GFR / sqrt(n),
+
+    # Calculate pointwise 95% confidence intervals
+    Lower_CI = Mean_GFR - 1.96 * SE_GFR,
+    Upper_CI = Mean_GFR + 1.96 * SE_GFR,
+
+    .groups = "drop"
+  )
+
+
+ggplot(
+  mean_trajectories_med_adhere,
+  aes(
+    x = Months_From_Baseline,
+    y = Mean_GFR,
+    color = Medication_Adherence,
+    fill = Medication_Adherence
+  )
+) +
+  geom_ribbon(aes(ymin = Lower_CI, ymax = Upper_CI),
+              alpha = 0.15,
+              color = NA) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 3) +
+  scale_x_continuous(breaks = c(0, 6, 12, 18)) +
+  theme(legend.position = "top") +
+  theme_minimal()  +
+  theme(legend.position = "top") +
+  labs(x = "Months from Baseline",
+       y = "Mean Estimated GFR",
+       color = "Medication_Adherence",
+       fill = "Medication_Adherence")
+```
+
+```{r}
+#| label: fig-Barplot-GFR-Time-Medication-Adherence
+#| fig-cap: "Observed Mean Estimated GFR Over Time by Medication Adherence Category. Error Bars Represent ±1 Standard Error."
+
+ggplot(
+  mean_trajectories_med_adhere,
+  aes(
+    x = factor(Months_From_Baseline),
+    y = Mean_GFR,
+    fill = Medication_Adherence
+  )
+) +
+  geom_col(
+    position = position_dodge(width = 0.9),
+    width = 0.8
+  ) +
+  geom_errorbar(
+    aes(
+      ymin = Mean_GFR - SE_GFR,
+      ymax = Mean_GFR + SE_GFR
+    ),
+    position = position_dodge(width = 0.9),
+    width = 0.2
+  ) +
+  theme_minimal() +
+  theme(legend.position = "right") +
+  labs(
+    x = "Months from Baseline",
+    y = "Mean Estimated GFR",
+    fill = "Medication Adherence"
+  )
+```
+
 
 ## Model 3: AR-1 Working Correlation
 

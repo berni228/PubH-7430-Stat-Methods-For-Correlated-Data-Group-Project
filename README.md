@@ -882,7 +882,9 @@ baseline_data %>%
     SD_GFR = sd(Estimated_GFR),
     .groups = "drop"
   ) %>%
-  kable(digits = 4)
+  kable(digits = 2, 
+        # line below is to fix a rounding issue R was giving me
+        format.args = list(nsmall = 2))
 ```
 
 <div id="tbl-Baseline-GFR-Hypertension">
@@ -891,10 +893,10 @@ Table 6: Baseline Mean eGFR by Hypertension Status
 
 <div class="cell-output-display">
 
-| Hypertension_Status |   n | Mean_GFR | SD_GFR |
-|:--------------------|----:|---------:|-------:|
-| No                  | 757 |     67.9 |   19.1 |
-| Yes                 | 993 |     65.6 |   19.2 |
+| Hypertension_Status |      n | Mean_GFR | SD_GFR |
+|:--------------------|-------:|---------:|-------:|
+| No                  | 757.00 |    67.88 |  19.11 |
+| Yes                 | 993.00 |    65.65 |  19.24 |
 
 </div>
 
@@ -1118,7 +1120,8 @@ baseline_data %>%
     SD_GFR = sd(Estimated_GFR, na.rm = TRUE),
     .groups = "drop"
   ) %>%
-  kable(digits = 2)
+  kable(digits = 2,
+        format.args = list(nsmall = 2))
 ```
 
 <div id="tbl-GFR-Medication-Adherence">
@@ -1129,9 +1132,9 @@ Table 7: Observed Mean eGFR by Medication Adherence Category
 
 | Medication_Adherence | Mean_GFR | SD_GFR |
 |:---------------------|---------:|-------:|
-| Low                  |     66.8 |   19.4 |
-| Moderate             |     66.0 |   19.1 |
-| High                 |     67.2 |   19.3 |
+| Low                  |    66.84 |  19.35 |
+| Moderate             |    66.02 |  19.06 |
+| High                 |    67.25 |  19.33 |
 
 </div>
 

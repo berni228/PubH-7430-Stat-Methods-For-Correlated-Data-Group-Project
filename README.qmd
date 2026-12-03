@@ -618,7 +618,9 @@ baseline_data %>%
     SD_GFR = sd(Estimated_GFR),
     .groups = "drop"
   ) %>%
-  kable(digits = 4)
+  kable(digits = 2, 
+        # line below is to fix a rounding issue R was giving me
+        format.args = list(nsmall = 2))
 ```
 
 ## Observed Mean eGFR Trajectories by Hypertension Status
@@ -779,7 +781,8 @@ baseline_data %>%
     SD_GFR = sd(Estimated_GFR, na.rm = TRUE),
     .groups = "drop"
   ) %>%
-  kable(digits = 2)
+  kable(digits = 2,
+        format.args = list(nsmall = 2))
 ```
 
 ## Model 3: AR-1 Working Correlation

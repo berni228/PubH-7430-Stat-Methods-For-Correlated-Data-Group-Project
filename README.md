@@ -831,9 +831,7 @@ for the Primary Gaussian GEE With AR-1 Working Correlation
 
 \[blah blah blah written results goes here\]
 
-### Sensitivity Analysis
-
-#### Exchangeable Working Correlation
+### Sensitivity Analysis: Exchangeable Working Correlation
 
 An exchangeable GEE is fitted using the same mean and variance functions
 to assess whether the results are sensitive to the choice of working
@@ -1066,9 +1064,7 @@ a mean eGFR 2.74 units lower than patients without hypertension, after
 adjusting for time, age, sex, and BMI (95% CI: 1.02 to 4.47 units lower;
 p = 0.0018).
 
-### Sensitivity Analysis
-
-#### Exchangeable Working Correlation
+### Sensitivity Analysis: Exchangeable Working Correlation
 
 An additional model with exchangeable working correlation is fitted to
 examine whether the association between hypertension and mean eGFR is
@@ -1337,9 +1333,7 @@ summary(Model3_Med_Adhere_AR1)
 
 \[blah blah blah written results goes here\]
 
-#### Sensitivity Analysis
-
-##### Exchangeable Working Correlation
+#### Sensitivity Analysis: Exchangeable Working Correlation
 
 An additional exchangeable GEE is fitted to evaluate the sensitivity of
 the medication adherence coefficient estimates to the choice of working

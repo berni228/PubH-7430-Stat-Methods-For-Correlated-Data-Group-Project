@@ -751,6 +751,7 @@ Model1_AR1 <- geeglm(
 summary(Model1_AR1)
 ```
 
+
     Call:
     geeglm(formula = Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + 
         Body_Mass_Index + Sex + Age, family = gaussian(link = "identity"), 
@@ -865,6 +866,7 @@ Model1_GEE_exch <- geeglm(
 
 summary(Model1_GEE_exch)
 ```
+
 
     Call:
     geeglm(formula = Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + 
@@ -1039,6 +1041,7 @@ Model2_Hypertension_AR1 <- geeglm(
 summary(Model2_Hypertension_AR1)
 ```
 
+
     Call:
     geeglm(formula = Estimated_GFR ~ Hypertension_Status + Months_From_Baseline + 
         Body_Mass_Index + Sex + Age, family = gaussian(link = "identity"), 
@@ -1129,6 +1132,7 @@ Model2_Hypertension_EXCH <- geeglm(
 
 summary(Model2_Hypertension_EXCH)
 ```
+
 
     Call:
     geeglm(formula = Estimated_GFR ~ Hypertension_Status + Months_From_Baseline + 
@@ -1346,6 +1350,7 @@ Model3_Med_Adhere_AR1 <- geeglm(
 summary(Model3_Med_Adhere_AR1)
 ```
 
+
     Call:
     geeglm(formula = Estimated_GFR ~ Medication_Adherence + Months_From_Baseline + 
         Body_Mass_Index + Sex + Age, family = gaussian(link = "identity"), 
@@ -1431,6 +1436,7 @@ Model3_Med_Adhere_EXCH <- geeglm(
 summary(Model3_Med_Adhere_EXCH)
 ```
 
+
     Call:
     geeglm(formula = Estimated_GFR ~ Medication_Adherence + Months_From_Baseline + 
         Age + Sex + Body_Mass_Index, family = gaussian(link = "identity"), 
@@ -1461,4 +1467,75 @@ summary(Model3_Med_Adhere_EXCH)
     alpha    0.981 0.000693
     Number of clusters:   1750  Maximum cluster size: 4 
 
-\[ write sensitivity analysis results here\]
+The joint Wald test for medication adherence remained non-significant
+with exchangeable working correlation (p = 0.134), similar to the
+primary AR-1 model (p = 0.104).
+
+# Extended Sensitivity Analysis
+
+For each of the three prespecified Gaussian identity-link GEE models
+with AR-1 working correlation, we changed one assumption at a time:
+working correlation, the functional form of time, the variance function,
+or the link function. The covariates and analysis population were
+unchanged. All inference used cluster-level sandwich variance estimates.
+
+The diabetes contrast is the between-group difference in 18-month eGFR
+change divided by 18. The hypertension contrast is the average adjusted
+mean difference across the four visits. Predictions used the same
+baseline covariate profile (mean age, BMI and male indicator); the
+adherence p-values are from two-degree-of-freedom joint Wald tests on
+each model’s link scale.
+
+<div id="tbl-extended-sensitivity">
+
+Table 11: Sensitivity of the three scientific objectives to
+one-at-a-time changes in model assumptions. Additive effects are on the
+original eGFR scale.
+
+<div class="cell-output-display">
+
+| Specification | Diabetes: monthly change difference (95% CI) | Diabetes p-value | Hypertension: mean difference (95% CI) | Hypertension p-value | Adherence joint p-value |
+|:---|:---|:---|:---|:---|:---|
+| Baseline | -0.092 (-0.113, -0.071) | \<0.001 | -2.743 (-4.468, -1.018) | 0.00182 | 0.104 |
+| Exchangeable | -0.094 (-0.114, -0.074) | \<0.001 | -2.705 (-4.425, -0.984) | 0.00207 | 0.134 |
+| Independence | -0.094 (-0.114, -0.074) | \<0.001 | -2.705 (-4.425, -0.984) | 0.00207 | 0.134 |
+| Unstructured | -0.089 (-0.113, -0.065) | \<0.001 | -2.405 (-4.124, -0.687) | 0.00607 | 0.341 |
+| Categorical time | -0.092 (-0.113, -0.071) | \<0.001 | -2.743 (-4.468, -1.018) | 0.00182 | 0.104 |
+| Gamma identity | -0.089 (-0.111, -0.068) | \<0.001 | -4.577 (-6.430, -2.724) | \<0.001 | \<0.001 |
+| Gaussian log | -0.092 (-0.113, -0.071) | \<0.001 | -0.666 (-2.243, 0.910) | 0.40738 | 0.289 |
+
+</div>
+
+</div>
+
+<div id="fig-sensitivity-time">
+
+![](README_files/figure-commonmark/fig-sensitivity-time-1.png)
+
+Figure 7: Adjusted mean eGFR trajectories by diabetes status under
+continuous and categorical time. Ribbons are pointwise 95% confidence
+intervals.
+
+</div>
+
+<div id="fig-sensitivity-residuals">
+
+![](README_files/figure-commonmark/fig-sensitivity-residuals-1.png)
+
+Figure 8: Scaled Pearson residuals against fitted eGFR for the baseline,
+Gamma identity and Gaussian log models.
+
+</div>
+
+**Summary.** The diabetes finding was stable across all specifications
+(monthly change difference: -0.094 to -0.089; all p \< 0.001). The
+hypertension association remained negative, but was larger with Gamma
+identity (-4.58; p \< 0.001) and not statistically significant with
+Gaussian log (-0.67; p = 0.407). The overall adherence test was
+non-significant except with Gamma identity (p \< 0.001). Residual plots
+showed no clear improvement over the prespecified Gaussian identity
+models; we therefore retain the primary models and report these
+differences as sensitivity findings.
+
+The full analysis is available in
+[gee_sensitivity_analysis.qmd](gee_sensitivity_analysis.qmd).

@@ -991,4 +991,40 @@ Model3_Med_Adhere_EXCH <- geeglm(
 summary(Model3_Med_Adhere_EXCH)
 ```
 
-[ write sensitivity analysis results here]
+The joint Wald test for medication adherence remained non-significant with exchangeable working correlation (p = 0.134), similar to the primary AR-1 model (p = 0.104).
+
+# Extended Sensitivity Analysis
+
+For each of the three prespecified Gaussian identity-link GEE models with AR-1 working correlation, we changed one assumption at a time: working correlation, the functional form of time, the variance function, or the link function. The covariates and analysis population were unchanged. All inference used cluster-level sandwich variance estimates.
+
+The diabetes contrast is the between-group difference in 18-month eGFR change divided by 18. The hypertension contrast is the average adjusted mean difference across the four visits. Predictions used the same baseline covariate profile (mean age, BMI and male indicator); the adherence p-values are from two-degree-of-freedom joint Wald tests on each model's link scale.
+
+```{r}
+#| label: tbl-extended-sensitivity
+#| tbl-cap: "Sensitivity of the three scientific objectives to one-at-a-time changes in model assumptions. Additive effects are on the original eGFR scale."
+#| echo: false
+knitr::kable(read.csv("sensitivity_results/sensitivity_summary.csv", check.names = FALSE, colClasses = "character"), format = "pipe")
+```
+
+```{r}
+#| label: fig-sensitivity-time
+#| fig-cap: "Adjusted mean eGFR trajectories by diabetes status under continuous and categorical time. Ribbons are pointwise 95% confidence intervals."
+#| fig-width: 8
+#| fig-height: 4.5
+#| echo: false
+readRDS("sensitivity_results/time_plot.rds")
+```
+
+```{r}
+#| label: fig-sensitivity-residuals
+#| fig-cap: "Scaled Pearson residuals against fitted eGFR for the baseline, Gamma identity and Gaussian log models."
+#| fig-width: 9
+#| fig-height: 7
+#| echo: false
+readRDS("sensitivity_results/residual_plot.rds")
+```
+
+
+**Summary.** The diabetes finding was stable across all specifications (monthly change difference: -0.094 to -0.089; all p < 0.001). The hypertension association remained negative, but was larger with Gamma identity (-4.58; p < 0.001) and not statistically significant with Gaussian log (-0.67; p = 0.407). The overall adherence test was non-significant except with Gamma identity (p < 0.001). Residual plots showed no clear improvement over the prespecified Gaussian identity models; we therefore retain the primary models and report these differences as sensitivity findings.
+
+The full analysis is available in [gee_sensitivity_analysis.qmd](gee_sensitivity_analysis.qmd).

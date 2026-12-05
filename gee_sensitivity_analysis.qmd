@@ -209,12 +209,13 @@ pdat <- bind_rows(lapply(c("Baseline", "Categorical time"), function(s) {
                                labels = c("Without diabetes", "With diabetes")),
              mean = pp$mu, lower = pp$mu - 1.96 * se, upper = pp$mu + 1.96 * se)
 }))
-ggplot(pdat, aes(time, mean, colour = Diabetes, fill = Diabetes)) +
+time_plot <- ggplot(pdat, aes(time, mean, colour = Diabetes, fill = Diabetes)) +
   geom_ribbon(aes(ymin = lower, ymax = upper), alpha = .15, colour = NA) +
   geom_line(linewidth = .9) + geom_point(size = 2) +
   facet_wrap(~ Model) + scale_x_continuous(breaks = visits) +
   labs(x = "Months from baseline", y = "Adjusted mean eGFR", colour = NULL, fill = NULL) +
   theme_bw() + theme(legend.position = "bottom")
+time_plot
 ```
 
 # Model 2: Hypertension
@@ -315,12 +316,35 @@ resid_dat <- bind_rows(lapply(names(fits), function(m) {
   }))
 }))
 resid_dat$Model <- factor(resid_dat$Model, levels = c("Baseline", "Gamma identity", "Gaussian log"))
-ggplot(resid_dat, aes(Fitted, Residual)) +
+residual_plot <- ggplot(resid_dat, aes(Fitted, Residual)) +
   geom_point(size = .35, alpha = .12) +
   geom_smooth(method = "lm", formula = y ~ poly(x, 2), se = FALSE, linewidth = .6) +
   geom_hline(yintercept = c(-2, 0, 2), linetype = 2, colour = "grey45") +
   facet_grid(Objective ~ Model, scales = "free_x") +
   labs(x = "Fitted eGFR", y = "Scaled Pearson residual") + theme_bw()
+residual_plot
+```
+
+# Save results for README
+
+```{r}
+#| label: save-readme-results
+out_dir <- here::here("sensitivity_results")
+dir.create(out_dir, showWarnings = FALSE)
+
+diabetes_results <- filter(m1, Effect == "Diabetes minus no diabetes: monthly change difference")
+sensitivity_summary <- data.frame(
+  Specification = specs$model,
+  `Diabetes: monthly change difference (95% CI)` = sprintf("%.3f (%.3f, %.3f)", diabetes_results$Estimate, diabetes_results$Lower, diabetes_results$Upper),
+  `Diabetes p-value` = gsub(" ", "", fmt_p(diabetes_results$P)),
+  `Hypertension: mean difference (95% CI)` = sprintf("%.3f (%.3f, %.3f)", m2$Estimate, m2$Lower, m2$Upper),
+  `Hypertension p-value` = gsub(" ", "", fmt_p(m2$P)),
+  `Adherence joint p-value` = gsub(" ", "", fmt_p(m3_tests$P)),
+  check.names = FALSE
+)
+write.csv(sensitivity_summary, file.path(out_dir, "sensitivity_summary.csv"), row.names = FALSE)
+saveRDS(time_plot, file.path(out_dir, "time_plot.rds"))
+saveRDS(residual_plot, file.path(out_dir, "residual_plot.rds"))
 ```
 
 # Conclusion

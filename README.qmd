@@ -14,9 +14,19 @@ format:
     toc: true
 ---
 
-Link to dataset: [Dataset](https://www.kaggle.com/datasets/zara2099/chronic-disease-ehr-dataset?resource=download)
+# Reproducibility notes
 
-Make sure the dataset is in the same working directory as this document.
+To reproduce this analysis:
+
+1.  Download the Chronic Disease EHR Dataset from the provided Kaggle link.
+
+    Link to dataset: [Dataset](https://www.kaggle.com/datasets/zara2099/chronic-disease-ehr-dataset?resource=download). Make sure the dataset is in the same working directory as this document.
+
+2.  Open the Quarto document in RStudio.
+
+3.  Render the document to reproduce the analyses, tables, and figures.
+
+Required R packages are installed and loaded at the beginning of the document. A random seed of 123 is used for patient sampling to ensure reproducibility.
 
 # Scientific objectives
 
@@ -925,15 +935,3 @@ The diabetes slope difference and hypertension mean difference were similar unde
 The analyses estimate associations rather than causal effects. The original model specifications are retained. The Gaussian identity-link models directly estimate additive mean differences; a non-significant test does not establish equivalence or absence of association. Residual plots are diagnostic evidence, not proof of correct specification. The clinical implications require separate justification.
 
 **The Chronic Disease EHR Dataset is an emulated dataset rather than actual patient records.** Therefore, the findings should be interpreted for educational purposes and as a demonstration of statistical methods for correlated data. Any medical or clinical interpretations presented in this analysis should not be generalized to real-world patient populations or used to inform clinical decision-making, treatment recommendations, or medical practice.
-
-# Reproducibility notes
-
-To reproduce this analysis:
-
-1.  Download the Chronic Disease EHR Dataset from the provided Kaggle link.
-
-2.  Open the Quarto document in RStudio.
-
-3.  Render the document to reproduce the analyses, tables, and figures.
-
-Required R packages are installed and loaded at the beginning of the document. A random seed of 123 is used for patient sampling to ensure reproducibility.

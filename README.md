@@ -1,6 +1,7 @@
 # Reproducibility Doc of Group 5 Analysis - Chronic Disease EHR Dataset
 Alana, Haoyu, Jenna, Jonathan, and Karl
 
+- [Reproducibility notes](#reproducibility-notes)
 - [Scientific objectives](#scientific-objectives)
   - [Primary objective](#primary-objective)
   - [Secondary objectives](#secondary-objectives)
@@ -22,12 +23,26 @@ Alana, Haoyu, Jenna, Jonathan, and Karl
 - [Adjusted mean eGFR figures](#adjusted-mean-egfr-figures)
 - [Working correlation comparison](#working-correlation-comparison)
 - [Interpretation and limitations](#interpretation-and-limitations)
-- [Reproducibility notes](#reproducibility-notes)
 
-Link to dataset:
-[Dataset](https://www.kaggle.com/datasets/zara2099/chronic-disease-ehr-dataset?resource=download)
+# Reproducibility notes
 
-Make sure the dataset is in the same working directory as this document.
+To reproduce this analysis:
+
+1.  Download the Chronic Disease EHR Dataset from the provided Kaggle
+    link.
+
+    Link to dataset:
+    [Dataset](https://www.kaggle.com/datasets/zara2099/chronic-disease-ehr-dataset?resource=download).
+    Make sure the dataset is in the same working directory as this
+    document.
+
+2.  Open the Quarto document in RStudio.
+
+3.  Render the document to reproduce the analyses, tables, and figures.
+
+Required R packages are installed and loaded at the beginning of the
+document. A random seed of 123 is used for patient sampling to ensure
+reproducibility.
 
 # Scientific objectives
 
@@ -1159,18 +1174,3 @@ for correlated data. Any medical or clinical interpretations presented
 in this analysis should not be generalized to real-world patient
 populations or used to inform clinical decision-making, treatment
 recommendations, or medical practice.
-
-# Reproducibility notes
-
-To reproduce this analysis:
-
-1.  Download the Chronic Disease EHR Dataset from the provided Kaggle
-    link.
-
-2.  Open the Quarto document in RStudio.
-
-3.  Render the document to reproduce the analyses, tables, and figures.
-
-Required R packages are installed and loaded at the beginning of the
-document. A random seed of 123 is used for patient sampling to ensure
-reproducibility.

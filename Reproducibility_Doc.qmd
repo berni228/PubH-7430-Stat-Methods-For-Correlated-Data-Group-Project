@@ -1,17 +1,16 @@
 ---
 title: "Reproducibility Doc of Group 5 Analysis - Chronic Disease EHR Dataset"
 author: "Alana, Haoyu, Jenna, Jonathan, and Karl"
-output:
-  github_document:
+format:
+  gfm:
     toc: true
-    toc_depth: 3
-    html_preview: false
-  html_document:
+    toc-depth: 3
+    output-file: Reproducibility_Doc.md
+  html:
     toc: true
-    toc_float: true
-  word_document:
+  docx:
     toc: true
-  pdf_document:
+  pdf:
     toc: true
 ---
 

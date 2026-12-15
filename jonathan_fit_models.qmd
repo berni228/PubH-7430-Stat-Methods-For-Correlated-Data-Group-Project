@@ -1,0 +1,399 @@
+---
+title: "Fit Models"
+format: html
+editor: visual
+editor_options: 
+  chunk_output_type: console
+---
+
+## Model 1
+
+Regress estimated GFR on time, including an interaction term between diabetes status and time. Control for BMI, sex, and age. Our SAP indicated we would fit an AR-1 working correlation, even though exchangeable will likely work more efficiently given our correlation matrix we saw earlier.
+
+```{r}
+
+if(!require("pacman")) install.packages("pacman")
+
+pacman::p_load(tidyverse, here, gt, gtExtras, janitor, skimr, ggridges, GGally, corrr, broom.mixed, geepack, doBy, emmeans, performance)
+
+chronic_data <- read_csv(here("Chronic_Disease_EHR_Dataset.csv")) 
+
+```
+
+<br>
+
+Below we fit both an ar1 and an exchangeable correlation model. Their results are really similar, so we'll stick with the ar1, since that's what our SAP said we would use.
+
+We see that there IS a statistically significant interaction for diabetes and time when holding age, sex, and BMI constant. Specifically, for each month that passes, estimated GFR decreases in those with diabetes by 0.0924 (p \< 0.001, 95% CI = 0.0715 to 0.113) more than in individuals without diabetes.
+
+```{r}
+
+skim(chronic_data)
+
+data_model_1 <- chronic_data |> 
+  mutate(Patient_ID = fct(Patient_ID)) |> 
+  group_by(Patient_ID) |> 
+  mutate(waves_order = Visit_Number) |> 
+  ungroup() 
+
+
+
+model1_fit_ar1 <- geeglm(data = data_model_1, formula = Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + Age + Sex + Body_Mass_Index,
+       family = gaussian(link = "identity"),
+       id = Patient_ID,
+       waves = waves_order,
+       corstr = "ar1"
+       )
+
+model1_fit_ar1 |> 
+  tidy(conf.int = TRUE)
+
+summary(model1_fit_ar1)
+
+
+model1_fit_exch <- geeglm(data = data_model_1, formula = Estimated_GFR ~ Months_From_Baseline * Diabetes_Status + Age + Sex + Body_Mass_Index,
+                         family = gaussian(link = "identity"),
+                         id = Patient_ID,
+                         waves = waves_order,
+                         corstr = "exchangeable"
+)
+
+model1_fit_exch |> 
+  tidy(conf.int = TRUE)
+
+summary(model1_fit_ar1)
+```
+
+<br>
+
+Below we check the model assumptions, and everything looks good.
+
+```{r}
+
+model1_fit_ar1 |> 
+  predict(data_model_1) |> 
+  as_tibble() |> 
+  rename(predictions = value) |> 
+  bind_cols(data_model_1) |> 
+  mutate(residuals = predictions - Estimated_GFR) |> 
+  ggplot(aes(x = predictions, y = residuals)) +
+  geom_point() +
+  geom_smooth()
+
+
+check_collinearity(model1_fit_ar1)
+
+check_model(model1_fit_ar1)
+```
+
+<br>
+
+Let's make the plot for model 1 that we identified in our SAP
+
+```{r}
+
+month_values <- c(0,6,12,18)
+
+
+# Predict values for someone with diabetes. Hold age, sex, and bmi at their averages.
+
+beta0 <- 1
+beta1 <- month_values
+beta2 <- 1
+beta3 <- mean(data_model_1$Age)
+beta4 <- .5
+beta5 <- mean(data_model_1$Body_Mass_Index)
+beta6 <- month_values
+
+L <- cbind(beta0, beta1, beta2, beta3, beta4, beta5, beta6)
+
+predictions_with_diabetes <- esticon(model1_fit_ar1, L = L) |> as_tibble() |> 
+  mutate(month = month_values,
+         diabetes = "yes") |> 
+  relocate(month, diabetes, .before = 1)
+
+# Predict values for someone without diabetes. Hold age, sex, and bmi at their averages. 
+
+beta0 <- 1
+beta1 <- month_values
+beta2 <- 0
+beta3 <- mean(data_model_1$Age)
+beta4 <- .5
+beta5 <- mean(data_model_1$Body_Mass_Index)
+beta6 <- 0
+
+L <- cbind(beta0, beta1, beta2, beta3, beta4, beta5, beta6)
+
+predictions_without_diabetes <- esticon(model1_fit_ar1, L = L) |> as_tibble() |> 
+  mutate(month = month_values,
+         diabetes = "no") |> 
+  relocate(month, diabetes, .before = 1)
+
+# Join the predicted values into a single tibble
+
+predictions <- predictions_with_diabetes |> 
+  bind_rows(predictions_without_diabetes) |> 
+  arrange(diabetes) |> 
+  mutate(diabetes = fct(diabetes))
+
+
+# Make the plot
+
+plot_model_1 <- ggplot(predictions, aes(x = month, y = estimate, color = diabetes)) +
+  geom_point(size = 4) +
+  geom_line(linetype = "dotted") +
+  geom_errorbar(aes(ymin = lwr, ymax = upr),
+                width = 0.6,
+                linewidth = 1,
+                alpha = 0.4) +
+  theme_classic() +
+  scale_color_viridis_d(begin = 0.1, end = 0.9,
+                        labels = c("no" = "No", "yes" = "Yes")) +
+  scale_x_continuous(
+    breaks = c(0, 6, 12, 18)
+  ) +
+  labs(
+    y = "Estimated Glomerular\nFiltration Rate",
+    x = "Month",
+    color = "Diabetes Status"
+  ) +
+  theme(
+    axis.text.x = element_text(face = "bold", size = 18),
+    axis.text.y = element_text(face = "bold", size = 18),
+    axis.title.x = element_text(face = "bold", size = 22),
+    axis.title.y = element_text(face = "bold", size = 22),
+    legend.text = element_text(face = "bold", size = 22),
+    legend.title = element_text(face = "bold", size = 22)
+  )
+```
+
+<br>
+
+Model 3 fit with ar1 and exchangeable working correlation. They are similar, so we'll stick with ar1. Model diagnostics for ar1 model look good.
+
+```{r}
+
+# Make medication aherence a factor variable, with "Low" as the reference category
+
+data_model_3 <- chronic_data |> 
+  mutate(Patient_ID = fct(Patient_ID)) |> 
+  group_by(Patient_ID) |> 
+  mutate(waves_order = Visit_Number) |> 
+  ungroup() |> 
+  mutate(Medication_Adherence = fct(Medication_Adherence) |> 
+           fct_relevel("Low", "Moderate", "High"))
+
+
+# Fit the model with an ar1 working correlation
+
+model3_ar1 <- geeglm(data = data_model_3, formula = Estimated_GFR ~ Medication_Adherence + Sex + Age + Body_Mass_Index + Months_From_Baseline,
+       family = gaussian,
+       id = Patient_ID, 
+       waves = waves_order,
+       corstr = "ar1")
+
+# Extract model results
+
+model3_ar1 |> tidy(conf.int = TRUE)
+summary(model3_ar1)
+
+check_model(model3_ar1)
+check_collinearity(model3_ar1)
+
+
+# Fit the model with an exchangeable working correlation
+
+model3_exch <- geeglm(data = data_model_3, formula = Estimated_GFR ~ Medication_Adherence + Sex + Age + Body_Mass_Index + Months_From_Baseline,
+                     family = gaussian,
+                     id = Patient_ID, 
+                     waves = waves_order,
+                     corstr = "exchangeable")
+
+# Extract model results
+
+model3_exch |> tidy(conf.int = TRUE)
+
+check_model(model3_exch)
+check_collinearity(model3_exch)
+
+```
+
+<br>
+
+In our SAP, we indicated we would perform a joint Wald test on the effect of medication adherence on estimated GFR, and if the test provided evidence against the null hypothesis, we would then perform pairwise comparisons. We'll do that process below.
+
+We have E\[Y\] = B~0~ + B~1~(AdherenceMod) + B~2~(AdherenceHigh) + B~3~(Male) + B~4~(Age) + B~5~(BMI) + B6(Months)
+
+Wald test of effect of medication aherence –\> B1 = B2 = 0
+
+The joint wald test is not significant (p = .104), so we do not have evidence against the null. Therefore, we will not proceed to pairwise testing.
+
+```{r}
+
+b1_joint <- c(0,1,0,0,0,0,0)
+b2_joint <- c(0,0,1,0,0,0,0)
+L = rbind(b1_joint, b2_joint)
+
+esticon(model3_ar1, L = L, joint.test = TRUE) |> as_tibble()
+
+
+```
+
+<br>
+
+Let's check the test using the exchangeable correlation structure. Once again, we do not have evidence against the null (p = 0.134), so we will not perform pairwise testing.
+
+```{r}
+
+b1_joint <- c(0,1,0,0,0,0,0)
+b2_joint <- c(0,0,1,0,0,0,0)
+L = rbind(b1_joint, b2_joint)
+
+esticon(model3_exch, L = L, joint.test = TRUE) |> as_tibble()
+
+```
+
+<br>
+
+Below we'll use the esticon function to create a linear combination of our beta coefficients to get our estimated marginal means for the low, moderate, and high medication adherence group. We'll hold sex, age, and bmi constant, and get emms for each time point.
+
+```{r}
+
+months_wanted <- c(0, 6, 12, 18)
+
+
+#########################
+
+# Estimated GFR for low adherence group, holding sex, and BMi at their means. We'll get predictions for each month.
+
+b0 <- 1
+b1 <- 0
+b2 <- 0
+b3 <- .5
+b4 <- mean(data_model_3$Age)
+b5 <- mean(data_model_3$Body_Mass_Index)
+b6 <- months_wanted
+
+L = cbind(b0, b1, b2, b3, b4, b5, b6)
+
+predictions_low_adherence <- esticon(model3_ar1, L = L) |> as_tibble() |> 
+  mutate(months = months_wanted,
+         medication_adherence = "low") |>
+  relocate(medication_adherence, months, .before = 1)
+
+
+###############################
+
+# Estimated GFR for moderate adherence group, holding sex, and BMi at their means. We'll get predictions for each month.
+
+b0 <- 1
+b1 <- 1
+b2 <- 0
+b3 <- .5
+b4 <- mean(data_model_3$Age)
+b5 <- mean(data_model_3$Body_Mass_Index)
+b6 <- months_wanted
+
+L = cbind(b0, b1, b2, b3, b4, b5, b6)
+
+predictions_mod_adherence <- esticon(model3_ar1, L = L) |> as_tibble() |> 
+  mutate(months = months_wanted,
+         medication_adherence = "moderate") |>
+  relocate(medication_adherence, months, .before = 1)
+
+
+####################################
+
+# Estimated GFR for moderate adherence group, holding sex, and BMi at their means. We'll get predictions for each month.
+
+b0 <- 1
+b1 <- 0
+b2 <- 1
+b3 <- .5
+b4 <- mean(data_model_3$Age)
+b5 <- mean(data_model_3$Body_Mass_Index)
+b6 <- months_wanted
+
+L = cbind(b0, b1, b2, b3, b4, b5, b6)
+
+predictions_high_adherence <- esticon(model3_ar1, L = L) |> as_tibble() |> 
+  mutate(months = months_wanted,
+         medication_adherence = "high") |>
+  relocate(medication_adherence, months, .before = 1)
+
+# Join the different groups into one tibble
+
+predictions_model_3_ar1 <- predictions_low_adherence |> 
+  bind_rows(predictions_mod_adherence) |> 
+  bind_rows(predictions_high_adherence)
+
+```
+
+<br>
+
+Below we'll create the plot
+
+<br>
+
+```{r}
+
+predictions_model_3_ar1 |> 
+  mutate(months = fct(as.character(months))) |> 
+  mutate(medication_adherence = fct(medication_adherence) |> 
+           fct_relevel("high", "moderate", "low")) |> 
+  ggplot(aes(x = months, y = estimate, color = medication_adherence, fill = medication_adherence)) +
+  geom_col(position = position_dodge(width = 0.9)) +
+  geom_errorbar(
+    position = position_dodge(width = 0.9),
+  aes(ymin = lwr, ymax = upr),
+                width = 0.2,
+  linewidth = .75,
+  color = "black") +
+  labs(
+    y = "Estimated Glomerular Filtration Rate",
+    x = "Months From Baseline",
+    color = "Medication Adherence",
+    fill = "Medication Adherence"
+  ) +
+  scale_color_viridis_d(begin = 0.4, end = 0.9,
+                        labels = c(
+                          "high" = "High",
+                          "moderate" = "Moderate",
+                          "low" = "Low"
+                        )) +
+  scale_fill_viridis_d(begin = 0.4, end = 0.9,
+                       labels = c(
+                         "high" = "High",
+                         "moderate" = "Moderate",
+                         "low" = "Low"
+                       )) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(face = "bold", size = 18),
+    axis.text.y = element_text(face = "bold", size = 18),
+    axis.title.x = element_text(face = "bold", size = 22),
+    axis.title.y = element_text(face = "bold", size = 22),
+    legend.text = element_text(face = "bold", size = 22),
+    legend.title = element_text(face = "bold", size = 22),
+    axis.ticks.x = element_blank(),
+    panel.grid.major.x = element_blank()
+  ) 
+
+```
+
+<br>
+
+After fitting the model, making the plot, and writing up the results in a paragraph, I realize I should add a sentence or two of basic descriptive statistics. Below I looked at eGFR by medication adherence group.
+
+<br>
+
+```{r}
+
+
+chronic_data |> 
+  group_by(Medication_Adherence) |> 
+  summarize(mean = mean(Estimated_GFR),
+            sd = sd(Estimated_GFR))
+
+
+```

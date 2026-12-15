@@ -23,6 +23,7 @@ Alana, Haoyu, Jenna, Jonathan, and Karl
 - [Adjusted mean eGFR figures](#adjusted-mean-egfr-figures)
 - [Working correlation comparison](#working-correlation-comparison)
 - [Interpretation and limitations](#interpretation-and-limitations)
+- [AI Disclosure](#ai-disclosure)
 
 # Reproducibility notes
 
@@ -1173,4 +1174,13 @@ for educational purposes and as a demonstration of statistical methods
 for correlated data. Any medical or clinical interpretations presented
 in this analysis should not be generalized to real-world patient
 populations or used to inform clinical decision-making, treatment
-recommendations, or medical practice.
+recommendations, or medical practice.\
+
+# AI Disclosure
+
+Generative artificial intelligence was used as a supplementary tool
+throughout the development of this project. AI assistance was primarily
+used to support R code development and troubleshooting, organize the
+reproducibility document, and assist with data visualization. AI was
+also used to assist with Quarto formatting and GitHub repository
+management.

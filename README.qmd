@@ -934,4 +934,8 @@ The diabetes slope difference and hypertension mean difference were similar unde
 
 The analyses estimate associations rather than causal effects. The original model specifications are retained. The Gaussian identity-link models directly estimate additive mean differences; a non-significant test does not establish equivalence or absence of association. Residual plots are diagnostic evidence, not proof of correct specification. The clinical implications require separate justification.
 
-**The Chronic Disease EHR Dataset is an emulated dataset rather than actual patient records.** Therefore, the findings should be interpreted for educational purposes and as a demonstration of statistical methods for correlated data. Any medical or clinical interpretations presented in this analysis should not be generalized to real-world patient populations or used to inform clinical decision-making, treatment recommendations, or medical practice.
+**The Chronic Disease EHR Dataset is an emulated dataset rather than actual patient records.** Therefore, the findings should be interpreted for educational purposes and as a demonstration of statistical methods for correlated data. Any medical or clinical interpretations presented in this analysis should not be generalized to real-world patient populations or used to inform clinical decision-making, treatment recommendations, or medical practice.\
+
+# AI Disclosure
+
+Generative artificial intelligence was used as a supplementary tool throughout the development of this project. AI assistance was primarily used to support R code development and troubleshooting, organize the reproducibility document, and assist with data visualization. AI was also used to assist with Quarto formatting and GitHub repository management.

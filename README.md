@@ -1,7 +1,8 @@
 # Reproducibility Doc of Group 5 Analysis - Chronic Disease EHR Dataset
 Alana, Haoyu, Jenna, Jonathan, and Karl
 
-- [Reproducibility notes](#reproducibility-notes)
+- [Instructions](#instructions)
+  - [Data dictionary](#data-dictionary)
 - [Scientific objectives](#scientific-objectives)
   - [Primary objective](#primary-objective)
   - [Secondary objectives](#secondary-objectives)
@@ -25,7 +26,7 @@ Alana, Haoyu, Jenna, Jonathan, and Karl
 - [Interpretation and limitations](#interpretation-and-limitations)
 - [AI Disclosure](#ai-disclosure)
 
-# Reproducibility notes
+# Instructions
 
 To reproduce this analysis:
 
@@ -34,16 +35,40 @@ To reproduce this analysis:
 
     Link to dataset:
     [Dataset](https://www.kaggle.com/datasets/zara2099/chronic-disease-ehr-dataset?resource=download).
-    Make sure the dataset is in the same working directory as this
-    document.
 
-2.  Open the Quarto document in RStudio.
+2.  Download the Quarto document and ensure that
+    `Chronic_Disease_EHR_Dataset.csv` is located in the same working
+    directory as the document.
 
-3.  Render the document to reproduce the analyses, tables, and figures.
+3.  Open the Quarto document in RStudio.
+
+4.  Render the document to reproduce the data preparation, statistical
+    analyses, tables, and figures.
 
 Required R packages are installed and loaded at the beginning of the
 document. A random seed of 123 is used for patient sampling to ensure
-reproducibility.
+reproducibility. All analyses are organized sequentially within this
+document and do not require additional analysis scripts.
+
+## Data dictionary
+
+The original Chronic Disease EHR Dataset contains 7,000 observations
+from 1,750 emulated patients and 37 variables. The following data
+dictionary describes only the variables used in the data preparation,
+validation, and statistical analyses presented in this document.
+
+| Variable | Description | Data type | Values or units | Cluster structure |
+|----|----|----|----|----|
+| `Patient_ID` | Unique identifier assigned to each patient | Categorical | Unique patient identifier | Cluster identifier |
+| `Visit_Number` | Sequential visit number for each patient | Integer | Four ordered visits | Cluster-varying |
+| `Months_From_Baseline` | Time elapsed since the first recorded visit | Continuous | 0, 6, 12, 18 months | Cluster-varying |
+| `Estimated_GFR` | Estimated glomerular filtration rate; outcome of interest | Continuous | mL/min/1.73 m² | Cluster-varying |
+| `Diabetes_Status` | Presence or absence of diabetes | Binary | No, Yes | Cluster-invariant |
+| `Hypertension_Status` | Presence or absence of hypertension | Binary | No, Yes | Cluster-invariant |
+| `Medication_Adherence` | Recorded level of medication adherence | Ordinal categorical | Low, Moderate, High | Cluster-invariant |
+| `Age` | Recorded patient age | Continuous | Years | Cluster-invariant |
+| `Sex` | Recorded patient sex | Binary | Female, Male | Cluster-invariant |
+| `Body_Mass_Index` | Recorded patient body mass index (BMI) | Continuous | kg/m² | Cluster-invariant |
 
 # Scientific objectives
 

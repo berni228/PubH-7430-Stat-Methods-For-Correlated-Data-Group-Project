@@ -2,6 +2,8 @@
 Alana, Haoyu, Jenna, Jonathan, and Karl
 
 - [Scientific objectives](#scientific-objectives)
+  - [Primary objective](#primary-objective)
+  - [Secondary objectives](#secondary-objectives)
 - [Data preparation and validation](#data-preparation-and-validation)
 - [Baseline characteristics](#baseline-characteristics)
 - [Exploratory data analysis](#exploratory-data-analysis)
@@ -29,13 +31,32 @@ Make sure the dataset is in the same working directory as this document.
 
 # Scientific objectives
 
-The outcome is estimated glomerular filtration rate (eGFR), measured in
-mL/min/1.73 m². Our primary objective is to evaluate whether changes in
-eGFR over time differ by diabetes status. Secondary objectives examine
-associations of hypertension and medication adherence with mean eGFR. We
-use generalized estimating equations (GEE) to estimate
-population-average associations accounting for repeated measurements
-within patients.
+The outcome of interest is estimated glomerular filtration rate (eGFR),
+measured in mL/min/1.73 m², as a measure of kidney function.
+
+## Primary objective
+
+Evaluate whether changes in mean eGFR over time differ between patients
+with and without diabetes.
+
+We hypothesized that patients with diabetes would have lower mean eGFR
+and experience a greater decline in eGFR over time than patients without
+diabetes.
+
+## Secondary objectives
+
+- Evaluate whether hypertension status is associated with mean eGFR,
+  adjusting for time, age, sex, and BMI.
+
+- Evaluate whether medication adherence is associated with mean eGFR,
+  adjusting for time, age, sex, and BMI.
+
+We hypothesized that patients with hypertension and patients with lower
+medication adherence would have lower mean eGFR.
+
+Generalized estimating equations (GEE) are used to estimate
+population-average associations while accounting for correlation between
+repeated measurements within patients.
 
 ``` r
 # Clears your environment
@@ -172,13 +193,13 @@ missing_data %>%
 | Body_Mass_Index      |       0 |               0 |
 
 ``` r
-# Verify that there are no duplicate patient-visit records
+# Verify that there are no missing values
 stopifnot(!anyNA(chronic_data[analysis_variables]))
 
-# Verify that each patient has exactly four observations
+# Verify that there are no duplicate patient-visit records
 stopifnot(!anyDuplicated(chronic_data[c("Patient_ID", "Visit_Number")]))
 
-# Verify that the observed time points are 0, 6, 12, and 18 months
+# Verify that each patient has exactly four observations
 stopifnot(all(table(chronic_data$Patient_ID) == 4))
 
 # Verify that the observed time points are 0, 6, 12, and 18 months
@@ -195,11 +216,12 @@ chronic_data %>% group_by(Patient_ID) %>%
 |---:|---:|---:|---:|---:|---:|
 | 0 | 0 | 0 | 0 | 0 | 0 |
 
-The submitted analysis included 1,750 patients, each with four visits
-(7,000 observations), and no missing values in the analysis variables.
-The invariance check above reports the number of patients whose
-covariates vary over visits; models below retain the original recorded
-covariates.
+The analysis included 1,750 patients, each with four observations
+collected at baseline, 6, 12, and 18 months, resulting in 7,000 total
+observations. No missing values were identified among the analysis
+variables. Diabetes status, hypertension status, medication adherence,
+age, sex, and BMI were confirmed to be cluster-invariant, while months
+from baseline was cluster-varying.
 
 # Baseline characteristics
 
@@ -570,14 +592,14 @@ rownames(L) <- c("Without diabetes", "Difference in slopes", "With diabetes")
 esticon(Model1_AR1, L) %>% 
   as_tibble(rownames = "Contrast") %>%
   select(Contrast, estimate, lwr, upr, p.value) %>% 
-  kable(digits = 4)
+  kable(digits = 3)
 ```
 
-| Contrast             | estimate |     lwr |     upr | p.value |
-|:---------------------|---------:|--------:|--------:|--------:|
-| Without diabetes     |  -0.2616 | -0.2747 | -0.2484 |       0 |
-| Difference in slopes |  -0.0924 | -0.1134 | -0.0715 |       0 |
-| With diabetes        |  -0.3540 | -0.3703 | -0.3376 |       0 |
+| Contrast             | estimate |    lwr |    upr | p.value |
+|:---------------------|---------:|-------:|-------:|--------:|
+| Without diabetes     |   -0.262 | -0.275 | -0.248 |       0 |
+| Difference in slopes |   -0.092 | -0.113 | -0.071 |       0 |
+| With diabetes        |   -0.354 | -0.370 | -0.338 |       0 |
 
 The interaction estimates the difference in monthly eGFR change by
 diabetes status. In the submitted results, mean eGFR declined by 0.262
@@ -836,12 +858,12 @@ adherence_terms <- c("Medication_AdherenceModerate", "Medication_AdherenceHigh")
 
 # Perform a joint Wald test to assess whether medication adherence
 # is significantly associated with mean eGFR across adherence levels
-esticon(Model3_Med_Adhere_AR1, contrast_matrix(Model3_Med_Adhere_AR1, adherence_terms), joint.test = TRUE) %>% kable(digits = 4)
+esticon(Model3_Med_Adhere_AR1, contrast_matrix(Model3_Med_Adhere_AR1, adherence_terms), joint.test = TRUE) %>% kable(digits = 3)
 ```
 
 | X2.stat |  DF | Pr(\>\|X^2\|) |
 |--------:|----:|--------------:|
-|   4.532 |   2 |        0.1037 |
+|   4.532 |   2 |         0.104 |
 
 Compared with low adherence, moderate adherence was associated with
 0.409 units higher mean eGFR (95% CI: −1.805, 2.622; p = 0.717), and
@@ -874,27 +896,24 @@ Model3_Med_Adhere_EXCH <- geeglm(
 ``` r
 # Perform a joint Wald test for medication adherence using the
 # exchangeable model to assess the robustness of the primary findings
-esticon(Model3_Med_Adhere_EXCH, contrast_matrix(Model3_Med_Adhere_EXCH, adherence_terms), joint.test = TRUE) %>% kable(digits = 4)
+esticon(Model3_Med_Adhere_EXCH, contrast_matrix(Model3_Med_Adhere_EXCH, adherence_terms), joint.test = TRUE) %>% kable(digits = 3)
 ```
 
 | X2.stat |  DF | Pr(\>\|X^2\|) |
 |--------:|----:|--------------:|
-|  4.0237 |   2 |        0.1337 |
+|   4.024 |   2 |         0.134 |
 
 # Adjusted mean eGFR figures
 
-Adjusted means and pointwise 95% confidence intervals are calculated
-with `esticon()`. We average the model design rows for female and male
-at equal weights (matching J’s 0.5 male indicator), and use mean age and
-BMI across all records. All figures use the same month breaks, y-axis
-limits, line geometry and confidence ribbons. The limits are calculated
-from the combined confidence intervals so none are clipped.
+Adjusted mean eGFR estimates and pointwise 95% confidence intervals were
+calculated from each primary GEE model using `esticon()`. Predictions
+were generated holding age and BMI at their overall sample means and
+assigning equal weight to males and females.
 
-These functions generate adjusted mean eGFR predictions and 95%
-confidence intervals for each primary GEE model, holding age and BMI at
-their sample means and weighting both sexes equally. The adjusted
-trajectories are plotted using consistent y-axis limits to facilitate
-comparisons across models.
+Adjusted mean trajectories were visualized using line plots with
+confidence ribbons or point estimates with error bars. Consistent x-axis
+time points and y-axis limits were used across figures to facilitate
+comparisons between the three scientific objectives.
 
 ``` r
 # function to calculate adjusted mean eGFR predictions
@@ -1012,6 +1031,48 @@ plot_adjusted(pred_adherence, "Medication adherence")
 
 ![](Reproducibility_Doc_files/figure-commonmark/figure-3-1.png)
 
+``` r
+# Plot adjusted mean eGFR by medication adherence with 95% confidence intervals
+ggplot(pred_adherence, aes(
+  x = factor(Months_From_Baseline),
+  y = estimate,
+  color = factor(Group, levels = c("High", "Moderate", "Low"))
+)) +
+  
+  # Display adjusted mean estimates
+  geom_point(position = position_dodge(width = 0.5), size = 2.5) +
+  
+  # Display pointwise 95% confidence intervals
+  geom_errorbar(
+    aes(ymin = lwr, ymax = upr),
+    position = position_dodge(width = 0.5),
+    width = 0.15,
+    linewidth = 0.7
+  ) +
+  
+  # Maintain consistent y-axis limits across adjusted figures
+  scale_y_continuous(breaks = seq(y_limits[1], y_limits[2], by = 2.5)) +
+  coord_cartesian(ylim = y_limits) +
+  
+  # Apply a consistent color palette
+  scale_color_viridis_d(begin = 0.4, end = 0.9) +
+  
+  # Assign axis and legend labels
+  labs(x = "Months From Baseline", y = "Estimated Glomerular Filtration Rate", color = "Medication Adherence") +
+  
+  # Format plot appearance
+  theme_minimal() +
+  theme(
+    legend.position = "right",
+    legend.title = element_text(face = "bold"),
+    axis.title = element_text(face = "bold"),
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank()
+  )
+```
+
+![](Reproducibility_Doc_files/figure-commonmark/unnamed-chunk-3-1.png)
+
 # Working correlation comparison
 
 AR-1 was retained for all three objectives because it was prespecified
@@ -1085,10 +1146,31 @@ focus of inference.
 # Interpretation and limitations
 
 The analyses estimate associations rather than causal effects. The
-original model specifications are retained. The Gaussian identity-link
-models directly estimate additive mean differences; a non-significant
-test does not establish equivalence or absence of association. Residual
-plots are diagnostic evidence, not proof of correct specification. The
-clinical implications require separate justification.
+Gaussian identity-link GEE models directly estimate differences in
+population-average mean eGFR while accounting for within-patient
+correlation. A non-significant result does not establish equivalence or
+the absence of an association. Additionally, statistical significance
+does not necessarily imply clinical significance.
+
+**The Chronic Disease EHR Dataset is an emulated dataset rather than
+actual patient records.** Therefore, the findings should be interpreted
+for educational purposes and as a demonstration of statistical methods
+for correlated data. Any medical or clinical interpretations presented
+in this analysis should not be generalized to real-world patient
+populations or used to inform clinical decision-making, treatment
+recommendations, or medical practice.
 
 # Reproducibility notes
+
+To reproduce this analysis:
+
+1.  Download the Chronic Disease EHR Dataset from the provided Kaggle
+    link.
+
+2.  Open the Quarto document in RStudio.
+
+3.  Render the document to reproduce the analyses, tables, and figures.
+
+Required R packages are installed and loaded at the beginning of the
+document. A random seed of 123 is used for patient sampling to ensure
+reproducibility.
